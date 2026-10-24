@@ -1,90 +1,183 @@
 #!/usr/bin/env python3
-"""Give the bundled Huiwen Mincho font Japanese-style punctuation in vertical text.
+"""Give the bundled Huiwen Mincho font proper vertical punctuation.
 
-The font draws ，。、 centered (Taiwan style) and has no `vert` rules, so vertical
-text shows them mid-cell and leaves 「」 unrotated. This adds a GSUB `vert` /
-`vrt2` feature that
+The font draws ， 。 、 centered (Taiwan style), has no `vert` rules, lacks most of
+Unicode's vertical presentation forms (U+FE10..FE19, FE30..FE48) and draws the
+ones it has (FE17/18, FE35..FE46) as blank or tiny fragments. In vertical text
+that showed mid-cell marks and vanishing brackets.
 
-  * swaps brackets for copies turned 90 degrees clockwise (the font's own vertical
-    presentation forms U+FE35..FE44 are broken: blank or tiny fragments),
-  * swaps ，。、 for smaller copies placed in the upper-right of the cell.
+This builds the missing forms from the font's own horizontal glyphs, puts them at
+their Unicode code points, and adds a GSUB `vert` / `vrt2` feature that swaps the
+horizontal characters for them. Horizontal text is untouched: `vert` only applies
+in vertical writing mode. Placement follows mainland vertical typesetting:
 
-Horizontal text is untouched: `vert` only applies in vertical writing mode.
+  * ， 、 。 ： ； ！ ？ sit right of center, below the previous character,
+  * dashes, ellipsis and the single angle brackets are centered,
+  * brackets are turned 90 degrees clockwise,
+  * curly double quotes show as 『』, single quotes as 「」.
 
 Usage (needs `fonttools` and `brotli`):
   vertical-punctuation.py build SOURCE.ttf OUT.woff2
   vertical-punctuation.py check FONT.(woff2|ttf)
 """
 
+import copy
 import sys
 
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
-from fontTools.ttLib import TTFont, newTable
+from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables import otTables
 
-# Brackets that stand upright in vertical text once turned 90 degrees clockwise.
-BRACKETS = [
-    0x300C, 0x300D, 0x300E, 0x300F,  # 「 」 『 』
-    0xFF08, 0xFF09, 0xFF5B, 0xFF5D,  # （ ） ｛ ｝
-    0x3014, 0x3015, 0x3010, 0x3011,  # 〔 〕 【 】
-    0x300A, 0x300B, 0x3008, 0x3009,  # 《 》 〈 〉
+# Placement kinds.
+CORNER = 'corner'  # small, upper-right of the cell
+RIGHT = 'right'  # right of center, high in the cell
+TURN = 'turn'  # turned 90 degrees clockwise about the cell center
+TURN_CENTER = 'turn-center'  # turned, then centered in the cell
+
+# (vertical form, horizontal character, placement)
+FORMS = [
+    (0xFE10, 0xFF0C, CORNER),  # ︐ ，
+    (0xFE11, 0x3001, CORNER),  # ︑ 、
+    (0xFE12, 0x3002, CORNER),  # ︒ 。
+    (0xFE13, 0xFF1A, RIGHT),  # ︓ ：
+    (0xFE14, 0xFF1B, RIGHT),  # ︔ ；
+    (0xFE15, 0xFF01, RIGHT),  # ︕ ！
+    (0xFE16, 0xFF1F, RIGHT),  # ︖ ？
+    (0xFE17, 0x3016, TURN),  # ︗ 〖
+    (0xFE18, 0x3017, TURN),  # ︘ 〗
+    (0xFE19, 0x2026, TURN_CENTER),  # ︙ …
+    (0xFE30, 0x2025, TURN_CENTER),  # ︰ ‥
+    (0xFE31, 0x2014, TURN_CENTER),  # ︱ —
+    (0xFE32, 0x2013, TURN_CENTER),  # ︲ –
+    (0xFE33, 0xFF3F, TURN_CENTER),  # ︳ ＿
+    (0xFE35, 0xFF08, TURN),  # ︵ （
+    (0xFE36, 0xFF09, TURN),  # ︶ ）
+    (0xFE37, 0xFF5B, TURN),  # ︷ ｛
+    (0xFE38, 0xFF5D, TURN),  # ︸ ｝
+    (0xFE39, 0x3014, TURN),  # ︹ 〔
+    (0xFE3A, 0x3015, TURN),  # ︺ 〕
+    (0xFE3B, 0x3010, TURN),  # ︻ 【
+    (0xFE3C, 0x3011, TURN),  # ︼ 】
+    (0xFE3D, 0x300A, TURN),  # ︽ 《
+    (0xFE3E, 0x300B, TURN),  # ︾ 》
+    (0xFE3F, 0x3008, TURN_CENTER),  # ︿ 〈 (drawn off-center, so center it)
+    (0xFE40, 0x3009, TURN_CENTER),  # ﹀ 〉
+    (0xFE41, 0x300C, TURN),  # ﹁ 「
+    (0xFE42, 0x300D, TURN),  # ﹂ 」
+    (0xFE43, 0x300E, TURN),  # ﹃ 『
+    (0xFE44, 0x300F, TURN),  # ﹄ 』
+    (0xFE47, 0xFF3B, TURN),  # ﹇ ［
+    (0xFE48, 0xFF3D, TURN),  # ﹈ ］
 ]
-# ， 。 、: moved to the upper-right and shrunk.
-CORNER = [0xFF0C, 0x3002, 0x3001]
-SCALE = 0.8
-CENTER_X = 0.72  # of the em, from the left
-CENTER_Y = 0.76  # of the cell height, from the bottom of the vertical cell
+# Curly quote -> vertical form it is shown as (Chinese vertical books use 『』 for
+# double quotes and 「」 for single quotes).
+QUOTES = {0x201C: 0xFE43, 0x201D: 0xFE44, 0x2018: 0xFE41, 0x2019: 0xFE42}
+# The glyph the font draws each curly quote with in horizontal text (it differs from
+# the vertical form: “ looks like 「 but is shown as 『 in vertical text).
+QUOTE_LOOKS = {0x201C: 0x300C, 0x201D: 0x300D, 0x2018: 0x300E, 0x2019: 0x300F}
+
+SCALE, CORNER_X, CORNER_Y = 0.8, 0.72, 0.76  # em from the left, share of the cell height
+RIGHT_SCALE, RIGHT_X, RIGHT_Y = 0.85, 0.66, 0.64
 FEATURES = ('vert', 'vrt2')
 
 
-def moved_glyph(font, name, matrix):
-    """Copy glyph `name` with `matrix` applied; keeps lsb equal to xMin."""
-    glyph_set = font.getGlyphSet()
-    pen = TTGlyphPen(glyph_set)
-    glyph_set[name].draw(TransformPen(pen, matrix))
-    glyph = pen.glyph()
-    new = f'{name}.vert'
-    font['glyf'][new] = glyph
-    glyph.recalcBounds(font['glyf'])
-    # The rasterizer shifts an outline by (xMin - lsb): keep them equal.
-    font['hmtx'][new] = (font['hmtx'][name][0], glyph.xMin)
-    return new
+def cell(font):
+    """(bottom, height) of the vertical cell, in font units."""
+    return font['hhea'].descent, font['hhea'].ascent - font['hhea'].descent
 
 
-def corner_matrix(font, name):
-    """Scale glyph `name` down and put its box in the upper-right of the cell."""
-    upm = font['head'].unitsPerEm
+def ink(font, name):
     glyph_set = font.getGlyphSet()
     bounds = BoundsPen(glyph_set)
     glyph_set[name].draw(bounds)
-    x0, y0, x1, y1 = bounds.bounds
-    cell_bottom = font['hhea'].descent  # negative: the cell reaches below the baseline
-    cell_height = font['hhea'].ascent - font['hhea'].descent
-    cx = CENTER_X * upm
-    cy = cell_bottom + CENTER_Y * cell_height
-    return (SCALE, 0, 0, SCALE, cx - SCALE * (x0 + x1) / 2, cy - SCALE * (y0 + y1) / 2)
+    return bounds.bounds
 
 
-def turn_matrix(font):
-    """Turn 90 degrees clockwise about the middle of the vertical cell."""
-    upm = font['head'].unitsPerEm
-    cx = upm / 2
-    cy = font['hhea'].descent + (font['hhea'].ascent - font['hhea'].descent) / 2
+def turn(font):
+    """Matrix turning 90 degrees clockwise about the middle of the vertical cell."""
+    bottom, height = cell(font)
+    cx = font['head'].unitsPerEm / 2
+    cy = bottom + height / 2
     return (0, -1, 1, 0, cx - cy, cx + cy)
+
+
+def apply(matrix, box):
+    """Bounding box of `box` after `matrix`."""
+    a, b, c, d, e, f = matrix
+    x0, y0, x1, y1 = box
+    pts = [(a * x + c * y + e, b * x + d * y + f) for x in (x0, x1) for y in (y0, y1)]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def shift_to(matrix, box, cx, cy):
+    """`matrix` followed by the move that puts the transformed box center at (cx, cy)."""
+    x0, y0, x1, y1 = apply(matrix, box)
+    a, b, c, d, e, f = matrix
+    return (a, b, c, d, e + cx - (x0 + x1) / 2, f + cy - (y0 + y1) / 2)
+
+
+def placement(font, source, kind):
+    upm = font['head'].unitsPerEm
+    bottom, height = cell(font)
+    box = ink(font, source)
+    if kind == CORNER:
+        s = SCALE
+        return shift_to((s, 0, 0, s, 0, 0), box, CORNER_X * upm, bottom + CORNER_Y * height)
+    if kind == RIGHT:
+        s = RIGHT_SCALE
+        return shift_to((s, 0, 0, s, 0, 0), box, RIGHT_X * upm, bottom + RIGHT_Y * height)
+    if kind == TURN_CENTER:
+        return shift_to(turn(font), box, upm / 2, bottom + height / 2)
+    return turn(font)
+
+
+def put_glyph(font, name, source, matrix):
+    """Draw `source` through `matrix` as glyph `name`; keeps lsb equal to xMin."""
+    glyph_set = font.getGlyphSet()
+    pen = TTGlyphPen(glyph_set)
+    glyph_set[source].draw(TransformPen(pen, matrix))
+    glyph = pen.glyph()
+    font['glyf'][name] = glyph
+    glyph.recalcBounds(font['glyf'])
+    # The rasterizer shifts an outline by (xMin - lsb): keep them equal.
+    font['hmtx'][name] = (font['hmtx'][source][0], glyph.xMin)
+
+
+def set_cmap(font, cp, name):
+    for table in font['cmap'].tables:
+        if table.isUnicode() and (cp <= 0xFFFF or table.format >= 12):
+            table.cmap[cp] = name
 
 
 def build(source, out):
     font = TTFont(source)
-    cmap = font.getBestCmap()
+    cmap = dict(font.getBestCmap())
     mapping = {}
 
-    for cp in BRACKETS:
-        if cp in cmap:
-            mapping[cmap[cp]] = moved_glyph(font, cmap[cp], turn_matrix(font))
-    for cp in CORNER:
-        mapping[cmap[cp]] = moved_glyph(font, cmap[cp], corner_matrix(font, cmap[cp]))
+    for target, horizontal, kind in FORMS:
+        if horizontal not in cmap:
+            continue
+        name = f'uni{target:04X}'
+        put_glyph(font, name, cmap[horizontal], placement(font, cmap[horizontal], kind))
+        set_cmap(font, target, name)
+        mapping[cmap[horizontal]] = name
+
+    # The font draws “ ” ‘ ’ with the glyphs of 「 」 『 』. Give the quotes glyphs of
+    # their own (horizontal text keeps looking the same), then show them as vertical
+    # 『 』 「 」.
+    for quote, target in QUOTES.items():
+        name = f'uni{target:04X}'
+        if quote not in cmap or name not in font['glyf'].keys():
+            continue
+        own = f'quote{quote:04X}'
+        font['glyf'][own] = copy.deepcopy(font['glyf'][cmap[quote]])
+        font['hmtx'][own] = font['hmtx'][cmap[quote]]
+        set_cmap(font, quote, own)
+        mapping[own] = name
+
     font['maxp'].numGlyphs = len(font.getGlyphOrder())
 
     gsub = font['GSUB'].table
@@ -124,12 +217,16 @@ def build(source, out):
 
 def check(path):
     font = TTFont(path)
-    gsub = font['GSUB'].table
-    tags = {r.FeatureTag for r in gsub.FeatureList.FeatureRecord}
-    assert 'vert' in tags, 'no vert feature'
+    upm = font['head'].unitsPerEm
+    bottom, height = cell(font)
+    cell_mid = bottom + height / 2
     cmap = font.getBestCmap()
-    # Every script that can carry Chinese text must switch the feature on.
+    glyf = font['glyf']
+    gsub = font['GSUB'].table
+
     index = {i for i, r in enumerate(gsub.FeatureList.FeatureRecord) if r.FeatureTag == 'vert'}
+    assert index, 'no vert feature'
+    # Every script that can carry Chinese text must switch the feature on.
     for script in gsub.ScriptList.ScriptRecord:
         if script.ScriptTag in ('hani', 'DFLT', 'kana', 'latn'):
             default = script.Script.DefaultLangSys
@@ -139,28 +236,44 @@ def check(path):
         for li in gsub.FeatureList.FeatureRecord[i].Feature.LookupListIndex:
             for sub in gsub.LookupList.Lookup[li].SubTable:
                 vert.update(sub.mapping)
-    upm = font['head'].unitsPerEm
-    glyf = font['glyf']
 
-    def box(target):
-        glyph = glyf[target]
+    def box(name):
+        glyph = glyf[name]
         glyph.recalcBounds(glyf)
-        assert font['hmtx'][target][1] == glyph.xMin, f'{target}: lsb differs from xMin'
+        assert glyph.numberOfContours != 0, f'{name} is empty'
+        assert font['hmtx'][name][1] == glyph.xMin, f'{name}: lsb differs from xMin'
         return glyph.xMin, glyph.yMin, glyph.xMax, glyph.yMax
 
-    for cp in BRACKETS:
-        if cp not in cmap:
-            continue
-        target = vert.get(cmap[cp])
-        assert target, f'{chr(cp)} has no vertical form'
-        x0, y0, x1, y1 = box(target)
-        assert x1 - x0 > y1 - y0, f'{chr(cp)} is not turned on its side'
-    for cp in CORNER:
-        target = vert.get(cmap[cp])
-        assert target, f'{chr(cp)} has no vertical form'
-        x0, y0, x1, y1 = box(target)
-        assert (x0 + x1) / 2 > 0.6 * upm, f'{chr(cp)} is not on the right'
-        assert (y0 + y1) / 2 > 0.45 * upm, f'{chr(cp)} is not in the upper half'
+    for target, horizontal, kind in FORMS:
+        assert target in cmap, f'U+{target:04X} is missing'
+        name = cmap[target]
+        x0, y0, x1, y1 = box(name)
+        assert vert.get(cmap[horizontal]) == name, (
+            f'U+{horizontal:04X} is not mapped to U+{target:04X}'
+        )
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        if kind == CORNER:
+            assert cx > 0.6 * upm and cy > cell_mid + 0.1 * height, (
+                f'U+{target:04X}: not upper-right'
+            )
+        elif kind == RIGHT:
+            assert cx > 0.58 * upm and cy > cell_mid, f'U+{target:04X}: not right of center'
+        elif kind == TURN_CENTER:
+            assert abs(cx - upm / 2) < 0.03 * upm, f'U+{target:04X}: not centered across'
+            assert abs(cy - cell_mid) < 0.03 * upm, f'U+{target:04X}: not centered along'
+        else:
+            # Parentheses are tall arcs even after turning; everything else is wider than tall.
+            assert x1 - x0 > y1 - y0 or horizontal in (0xFF08, 0xFF09), (
+                f'U+{target:04X}: not turned'
+            )
+    for quote, target in QUOTES.items():
+        assert vert.get(cmap[quote]) == cmap[target], (
+            f'U+{quote:04X} is not shown as U+{target:04X}'
+        )
+        look = QUOTE_LOOKS[quote]
+        assert cmap[quote] != cmap[look], f'U+{quote:04X} still shares the glyph of U+{look:04X}'
+        # Horizontal text keeps the old look.
+        assert glyf[cmap[quote]].coordinates == glyf[cmap[look]].coordinates
     print('ok')
 
 
