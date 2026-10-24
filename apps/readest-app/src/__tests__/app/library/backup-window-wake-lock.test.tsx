@@ -70,7 +70,7 @@ describe('BackupWindow screen wake lock (#6291)', () => {
     let finishBackup!: (saved: boolean) => void;
     mocks.saveBackupFile.mockReturnValue(new Promise((resolve) => (finishBackup = resolve)));
 
-    render(<BackupWindow onPullLibrary={vi.fn()} />);
+    render(<BackupWindow />);
     await act(async () => {
       setBackupDialogVisible(true);
     });
@@ -95,7 +95,7 @@ describe('BackupWindow screen wake lock (#6291)', () => {
     mocks.selectFiles.mockResolvedValue({ files: [{ path: '/backup.zip' }] });
     mocks.restoreFromBackupZip.mockReturnValue(new Promise((resolve) => (finishRestore = resolve)));
 
-    render(<BackupWindow onPullLibrary={vi.fn()} />);
+    render(<BackupWindow />);
     await act(async () => {
       setBackupDialogVisible(true);
     });

@@ -60,7 +60,6 @@ const renderHeader = (isSelectMode: boolean, onImportFromCalibreDrive?: () => vo
       isSelectMode={isSelectMode}
       onImportFromCalibreDrive={onImportFromCalibreDrive}
       isSelectAll={false}
-      onPullLibrary={vi.fn()}
       onImportBooksFromFiles={vi.fn()}
       onToggleSelectMode={vi.fn()}
       onSelectAll={vi.fn()}
@@ -107,7 +106,6 @@ describe('LibraryHeader window drag (#6917)', () => {
       <LibraryHeader
         isSelectMode
         isSelectAll={false}
-        onPullLibrary={vi.fn()}
         onImportBooksFromFiles={vi.fn()}
         onToggleSelectMode={vi.fn()}
         onSelectAll={vi.fn()}

@@ -1926,7 +1926,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         <LibraryHeader
           isSelectMode={isSelectMode}
           isSelectAll={isSelectAll}
-          onPullLibrary={pullLibrary}
           onImportBooksFromFiles={handleImportBooksFromFiles}
           onImportFromCalibreDrive={
             isCalibreDriveSupported() ? () => router.push('/calibre-drive') : undefined
@@ -2124,7 +2123,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       <LocalSendManager />
       <UpdaterWindow />
       <MigrateDataWindow />
-      <BackupWindow onPullLibrary={pullLibrary} />
+      <BackupWindow />
       <CacheManagerWindow />
       {isSettingsDialogOpen && <SettingsDialog bookKey={''} />}
       {failedImportsModal && (

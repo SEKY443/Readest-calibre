@@ -43,7 +43,6 @@ const renderHeader = () =>
           searchQuery=''
           searchTarget='books'
           searchConfig={DEFAULT_BOOK_SEARCH_CONFIG}
-          onPullLibrary={noop}
           onImportBooksFromFiles={noop}
           onToggleSelectMode={noop}
           onSelectAll={noop}

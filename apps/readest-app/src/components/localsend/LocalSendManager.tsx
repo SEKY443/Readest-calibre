@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { impactFeedback } from '@tauri-apps/plugin-haptics';
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useQuotaStats } from '@/hooks/useQuotaStats';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -10,11 +9,7 @@ import { useLocalSendStore } from '@/store/localsendStore';
 import { isTauriAppPlatform } from '@/services/environment';
 import { ingestFile } from '@/services/ingestService';
 import { isNearbyPairingAllowed } from '@/utils/access';
-import {
-  DEFAULT_ALIAS_NAMED_KEY,
-  getLocalSendAlias,
-  isLocalSendEnabled,
-} from '@/services/localsend/devicePrefs';
+import { getLocalSendAlias, isLocalSendEnabled } from '@/services/localsend/devicePrefs';
 import {
   addPairedDevice,
   canAutoAccept,
@@ -75,9 +70,6 @@ interface ServerStatePayload {
 const LocalSendManager: React.FC = () => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
-  const { user } = useAuth();
-  const userRef = useRef(user);
-  userRef.current = user;
   // Read the translator at call time so the default alias localizes without
   // rebuilding `defaultAlias` (and restarting the service) on every render.
   const translateRef = useRef(_);
@@ -120,13 +112,6 @@ const LocalSendManager: React.FC = () => {
   }, [appService]);
 
   const defaultAlias = useCallback(async (): Promise<string> => {
-    // Prefer the signed-in user's name, AirDrop style: "<name>'s Readest".
-    // Match the library main menu ("Logged in as {{name}}"): first name only.
-    const fullName: unknown = userRef.current?.user_metadata?.['full_name'];
-    if (typeof fullName === 'string' && fullName.trim()) {
-      const name = fullName.trim().split(' ')[0];
-      return translateRef.current(DEFAULT_ALIAS_NAMED_KEY, { name });
-    }
     try {
       const { hostname } = await import('@tauri-apps/plugin-os');
       const name = await hostname();
@@ -321,7 +306,7 @@ const LocalSendManager: React.FC = () => {
                   {
                     appService,
                     settings: useSettingsStore.getState().settings,
-                    isLoggedIn: !!userRef.current,
+                    isLoggedIn: false,
                   },
                 );
                 if (book) importedBooks.push(book);
@@ -352,7 +337,7 @@ const LocalSendManager: React.FC = () => {
           {
             appService,
             settings: useSettingsStore.getState().settings,
-            isLoggedIn: !!userRef.current,
+            isLoggedIn: false,
           },
         );
         if (book) await useLibraryStore.getState().updateBooks(envConfig, [book]);
