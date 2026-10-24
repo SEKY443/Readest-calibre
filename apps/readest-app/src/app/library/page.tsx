@@ -74,10 +74,6 @@ import { useAppUrlIngress } from '@/hooks/useAppUrlIngress';
 import { useOpenWithBooks } from '@/hooks/useOpenWithBooks';
 import { useOpenLaunchLinks } from '@/hooks/useOpenLaunchLinks';
 import { useHomeScreenWidgets } from '@/hooks/useHomeScreenWidgets';
-import { useOpenShareLink } from '@/hooks/useOpenShareLink';
-import { useOpenDeviceLink } from '@/hooks/useOpenDeviceLink';
-import { useClipUrlIngress } from '@/hooks/useClipUrlIngress';
-import { useWebBrowserDownloads } from '@/hooks/useWebBrowserDownloads';
 import { useKeyDownActions } from '@/hooks/useKeyDownActions';
 import { SelectedFile, resolveTauriFileName, useFileSelector } from '@/hooks/useFileSelector';
 import { lockScreenOrientation, selectDirectory, showFilePicker } from '@/utils/bridge';
@@ -101,11 +97,6 @@ import { KeyboardShortcutsHelp } from '@/components/KeyboardShortcutsHelp';
 import LocalSendManager from '@/components/localsend/LocalSendManager';
 import { BookDetailModal } from '@/components/metadata';
 import { UpdaterWindow } from '@/components/UpdaterWindow';
-import { CatalogDialog } from './components/OPDSDialog';
-import { FeedsView } from './components/feeds/FeedsView';
-import AddFeedModal from './components/feeds/AddFeedModal';
-import { fetchAndParseFeed } from '@/services/rss/feedClient';
-import { createFeedBook, ensureFeedBookCover } from '@/services/rss/feedBook';
 import { MigrateDataWindow } from './components/MigrateDataWindow';
 import { BackupWindow } from './components/BackupWindow';
 import { CacheManagerWindow } from './components/CacheManagerWindow';
@@ -124,12 +115,7 @@ import FailedImportsDialog, { FailedImport } from './components/FailedImportsDia
 import ImportFromFolderDialog, {
   ImportFromFolderResult,
 } from './components/ImportFromFolderDialog';
-import WebSourcesDialog from './components/WebSourcesDialog';
-import ImportNovelDialog from './components/ImportNovelDialog';
 import NowPlayingBar from './components/NowPlayingBar';
-import { convertToEpubWithWorker } from '@/services/send/conversion/conversionWorker';
-import type { WebBrowserPage } from '@/services/webBrowser/webBrowser';
-import ClipSignInAlert from '@/components/ClipSignInAlert';
 import useShortcuts from '@/hooks/useShortcuts';
 import { useReplicaPull } from '@/hooks/useReplicaPull';
 import { useCustomFonts } from '@/hooks/useCustomFonts';
@@ -268,13 +254,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   // library — the replica pull above is auth-gated and the reader's
   // FoliateViewer hydration never runs without a book open.
   useCustomFonts();
-  const [showCatalogManager, setShowCatalogManager] = useState(
-    searchParams?.get('opds') === 'true',
-  );
-  const [showFeeds, setShowFeeds] = useState(false);
-  const [showAddFeed, setShowAddFeed] = useState(false);
-  const [showWebSources, setShowWebSources] = useState(false);
-  const [showImportNovel, setShowImportNovel] = useState(false);
   const [importMenuAnchor, setImportMenuAnchor] = useState<HTMLElement | null>(null);
   const [loading, setLoading] = useState(false);
   // Seed from the library store: if we already have books in memory (the
@@ -394,10 +373,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   useOpenWithBooks();
   useOpenLaunchLinks();
   useHomeScreenWidgets();
-  useOpenShareLink();
-  useOpenDeviceLink();
-  useClipUrlIngress();
-  useWebBrowserDownloads();
   useTransferQueue(libraryLoaded);
   useBookUILanguage(libraryBooks.find((b) => b.hash === settings.lastOpenBooks?.[0]));
 
@@ -709,35 +684,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       return true;
     }
     return false;
-  };
-
-  const handleShowFeeds = () => {
-    setShowAddFeed(true);
-  };
-
-  const handleAddFeedSubmit = async (url: string) => {
-    const parsed = await fetchAndParseFeed(url);
-    const book = createFeedBook(url, parsed);
-    if (appService) {
-      book.coverImageUrl = await ensureFeedBookCover(appService, book);
-    }
-    await useLibraryStore.getState().updateBooks(envConfig, [book]);
-    eventDispatcher.dispatch('toast', {
-      type: 'success',
-      message: _('Subscribed to "{{title}}"', { title: book.title }),
-      timeout: 3000,
-    });
-  };
-
-  const handleShowOPDSDialog = () => {
-    setShowCatalogManager(true);
-  };
-
-  const handleDismissOPDSDialog = () => {
-    setShowCatalogManager(false);
-    const params = new URLSearchParams(window.location.search);
-    params.delete('opds');
-    navigateToLibrary(router, `${params.toString()}`);
   };
 
   const libraryInitKey = (() => {
@@ -1409,21 +1355,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     importBooks(files, getImportTargetGroupId());
   });
 
-  const handleClipWebPage = async (page: WebBrowserPage) => {
-    setIsSelectMode(false);
-    const book = await convertToEpubWithWorker({ kind: 'page', ...page });
-    await importBooks([{ file: book.file }], searchParams?.get('group') || '');
-  };
-
-  // The dialog fetches the chapter list and assembles the EPUB itself
-  // (with its own progress/cancel UI) — from here on the built file takes
-  // exactly the local-file import path, same as a clipped page.
-  const handleImportNovelFile = async (file: File) => {
-    setIsSelectMode(false);
-    const groupId = searchParams?.get('group') || '';
-    await importBooks([{ file }], groupId);
-  };
-
   const handleImportBooksFromDirectory = async (dirPath?: string) => {
     if (!appService || !isTauriAppPlatform()) return;
 
@@ -1997,18 +1928,9 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           isSelectAll={isSelectAll}
           onPullLibrary={pullLibrary}
           onImportBooksFromFiles={handleImportBooksFromFiles}
-          onImportBooksFromDirectory={
-            appService?.canReadExternalDir ? handleImportBooksFromDirectory : undefined
-          }
-          onImportFromWebBrowser={isTauriAppPlatform() ? () => setShowWebSources(true) : undefined}
-          onImportBookFromNovelUrl={
-            isTauriAppPlatform() ? () => setShowImportNovel(true) : undefined
-          }
           onImportFromCalibreDrive={
             isCalibreDriveSupported() ? () => router.push('/calibre-drive') : undefined
           }
-          onOpenCatalogManager={handleShowOPDSDialog}
-          onOpenFeeds={handleShowFeeds}
           onToggleSelectMode={() => handleSetSelectMode(!isSelectMode)}
           onSelectAll={handleSelectAll}
           onDeselectAll={handleDeselectAll}
@@ -2163,18 +2085,9 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           anchor={importMenuAnchor}
           onClose={() => setImportMenuAnchor(null)}
           onImportBooksFromFiles={handleImportBooksFromFiles}
-          onImportBooksFromDirectory={
-            appService?.canReadExternalDir ? handleImportBooksFromDirectory : undefined
-          }
-          onImportFromWebBrowser={isTauriAppPlatform() ? () => setShowWebSources(true) : undefined}
-          onImportBookFromNovelUrl={
-            isTauriAppPlatform() ? () => setShowImportNovel(true) : undefined
-          }
           onImportFromCalibreDrive={
             isCalibreDriveSupported() ? () => router.push('/calibre-drive') : undefined
           }
-          onOpenCatalogManager={handleShowOPDSDialog}
-          onOpenFeeds={handleShowFeeds}
         />
       )}
       <NowPlayingBar isSelectMode={isSelectMode} />
@@ -2214,13 +2127,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       <BackupWindow onPullLibrary={pullLibrary} />
       <CacheManagerWindow />
       {isSettingsDialogOpen && <SettingsDialog bookKey={''} />}
-      {showCatalogManager && <CatalogDialog onClose={handleDismissOPDSDialog} />}
-      {showFeeds && <FeedsView onClose={() => setShowFeeds(false)} />}
-      <AddFeedModal
-        isOpen={showAddFeed}
-        onClose={() => setShowAddFeed(false)}
-        onSubmit={handleAddFeedSubmit}
-      />
       {failedImportsModal && (
         <FailedImportsDialog
           failedImports={failedImportsModal}
@@ -2276,17 +2182,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           }}
         />
       )}
-      <WebSourcesDialog
-        isOpen={showWebSources}
-        onClose={() => setShowWebSources(false)}
-        onClip={handleClipWebPage}
-      />
-      <ImportNovelDialog
-        isOpen={showImportNovel}
-        onClose={() => setShowImportNovel(false)}
-        onImport={handleImportNovelFile}
-      />
-      <ClipSignInAlert />
       <Toast />
     </div>
   );

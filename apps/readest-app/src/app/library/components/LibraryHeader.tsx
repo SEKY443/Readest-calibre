@@ -3,6 +3,7 @@ import React, { useRef } from 'react';
 import { FaChevronDown, FaSearch } from 'react-icons/fa';
 import { MdManageSearch } from 'react-icons/md';
 import { PiPlus } from 'react-icons/pi';
+import { LuBookMarked } from 'react-icons/lu';
 import { PiSelectionAll, PiSelectionAllFill } from 'react-icons/pi';
 import { PiDotsThreeCircle } from 'react-icons/pi';
 import { MdOutlineMenu } from 'react-icons/md';
@@ -28,12 +29,7 @@ interface LibraryHeaderProps {
   isSelectAll: boolean;
   onPullLibrary: () => void;
   onImportBooksFromFiles: () => void;
-  onImportBooksFromDirectory?: () => void;
-  onImportFromWebBrowser?: () => void;
-  onImportBookFromNovelUrl?: () => void;
   onImportFromCalibreDrive?: () => void;
-  onOpenCatalogManager: () => void;
-  onOpenFeeds: () => void;
   onToggleSelectMode: () => void;
   onSelectAll: () => void;
   onDeselectAll: () => void;
@@ -50,12 +46,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   isSelectAll,
   onPullLibrary,
   onImportBooksFromFiles,
-  onImportBooksFromDirectory,
-  onImportFromWebBrowser,
-  onImportBookFromNovelUrl,
   onImportFromCalibreDrive,
-  onOpenCatalogManager,
-  onOpenFeeds,
   onToggleSelectMode,
   onSelectAll,
   onDeselectAll,
@@ -215,14 +206,20 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                 >
                   <ImportMenu
                     onImportBooksFromFiles={onImportBooksFromFiles}
-                    onImportBooksFromDirectory={onImportBooksFromDirectory}
-                    onImportFromWebBrowser={onImportFromWebBrowser}
-                    onImportBookFromNovelUrl={onImportBookFromNovelUrl}
                     onImportFromCalibreDrive={onImportFromCalibreDrive}
-                    onOpenCatalogManager={onOpenCatalogManager}
-                    onOpenFeeds={onOpenFeeds}
                   />
                 </Dropdown>
+                {onImportFromCalibreDrive && (
+                  <button
+                    type='button'
+                    onClick={onImportFromCalibreDrive}
+                    aria-label={_('Calibre')}
+                    title={_('Calibre on Google Drive')}
+                    className='h-6'
+                  >
+                    <LuBookMarked role='none' className='text-base-content/60 h-5 w-5' />
+                  </button>
+                )}
                 {isMobile ? null : (
                   <button
                     onClick={onToggleSelectMode}

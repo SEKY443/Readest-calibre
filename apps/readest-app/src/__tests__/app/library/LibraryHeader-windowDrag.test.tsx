@@ -54,15 +54,14 @@ vi.mock('@/app/library/components/ImportMenu', () => ({ default: () => null }));
 vi.mock('@/app/library/components/LibrarySearchOptionsMenu', () => ({ default: () => null }));
 vi.mock('@/app/library/components/ViewMenu', () => ({ default: () => null }));
 
-const renderHeader = (isSelectMode: boolean) =>
+const renderHeader = (isSelectMode: boolean, onImportFromCalibreDrive?: () => void) =>
   render(
     <LibraryHeader
       isSelectMode={isSelectMode}
+      onImportFromCalibreDrive={onImportFromCalibreDrive}
       isSelectAll={false}
       onPullLibrary={vi.fn()}
       onImportBooksFromFiles={vi.fn()}
-      onOpenCatalogManager={vi.fn()}
-      onOpenFeeds={vi.fn()}
       onToggleSelectMode={vi.fn()}
       onSelectAll={vi.fn()}
       onDeselectAll={vi.fn()}
@@ -110,8 +109,6 @@ describe('LibraryHeader window drag (#6917)', () => {
         isSelectAll={false}
         onPullLibrary={vi.fn()}
         onImportBooksFromFiles={vi.fn()}
-        onOpenCatalogManager={vi.fn()}
-        onOpenFeeds={vi.fn()}
         onToggleSelectMode={vi.fn()}
         onSelectAll={vi.fn()}
         onDeselectAll={vi.fn()}
@@ -126,5 +123,21 @@ describe('LibraryHeader window drag (#6917)', () => {
     await pressHeader(container.querySelector('.titlebar')!);
 
     expect(startDragging).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('LibraryHeader Calibre shortcut', () => {
+  afterEach(() => cleanup());
+
+  it('puts Calibre on the home page header and opens it on tap', () => {
+    const open = vi.fn();
+    const { getByRole } = renderHeader(false, open);
+    fireEvent.click(getByRole('button', { name: 'Calibre' }));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no Calibre shortcut where Calibre is unavailable', () => {
+    const { queryByRole } = renderHeader(false);
+    expect(queryByRole('button', { name: 'Calibre' })).toBeNull();
   });
 });

@@ -21,8 +21,6 @@ const renderPopup = (props: Partial<React.ComponentProps<typeof ImportMenuPopup>
       anchor={anchor}
       onClose={onClose}
       onImportBooksFromFiles={vi.fn()}
-      onOpenCatalogManager={vi.fn()}
-      onOpenFeeds={vi.fn()}
       {...props}
     />,
   );
@@ -40,47 +38,22 @@ afterEach(() => {
 });
 
 describe('ImportMenuPopup', () => {
-  it('shows the same always-available options as the library header menu', () => {
+  it('offers only local files when Calibre is unavailable', () => {
     renderPopup();
 
     expect(screen.getByRole('menuitem', { name: 'From Local File' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'From Feed URL' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'Online Library' })).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: 'From Directory' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'From Web Browser' })).toBeNull();
-  });
-
-  it('adds the platform-dependent options when their callbacks are available', () => {
-    const onImportBooksFromDirectory = vi.fn();
-    const onImportFromWebBrowser = vi.fn();
-    const { onClose } = renderPopup({ onImportBooksFromDirectory, onImportFromWebBrowser });
-
-    fireEvent.click(screen.getByRole('menuitem', { name: 'From Directory' }));
-    expect(onImportBooksFromDirectory).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole('menuitem', { name: 'From Web Browser' }));
-    expect(onImportFromWebBrowser).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('menuitem', { name: 'From Web URL' })).toBeNull();
-    expect(onClose).toHaveBeenCalledTimes(2);
-  });
-
-  it('lists Calibre on Google Drive only when its callback is available', () => {
-    const { unmount } = renderPopup();
     expect(screen.queryByRole('menuitem', { name: 'From Calibre (Google Drive)' })).toBeNull();
-    unmount();
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+  });
 
+  it('adds Calibre on Google Drive when its callback is available', () => {
     const onImportFromCalibreDrive = vi.fn();
     const { onClose } = renderPopup({ onImportFromCalibreDrive });
+
+    expect(screen.getAllByRole('menuitem')).toHaveLength(2);
     fireEvent.click(screen.getByRole('menuitem', { name: 'From Calibre (Google Drive)' }));
     expect(onImportFromCalibreDrive).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('uses the OPDS label when curated online catalogs are unavailable', () => {
-    useEnvMock.mockReturnValue({ appService: { isOnlineCatalogsAccessible: false } });
-    renderPopup();
-
-    expect(screen.getByRole('menuitem', { name: 'OPDS Catalogs' })).toBeTruthy();
   });
 
   it('runs the selected action and dismisses the popup', () => {
