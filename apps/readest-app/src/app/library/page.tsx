@@ -24,16 +24,13 @@ import { createThrottledCheckpoint } from '@/utils/checkpoint';
 import { DEFAULT_NEARBY_WORDS } from '@/utils/searchConfig';
 import { clearLibrarySearchHistory, loadLibrarySearchHistory } from './utils/searchHistory';
 import type { LibrarySearchTarget } from '@/types/book';
-import { navigateToLibrary, navigateToLogin, navigateToReader } from '@/utils/nav';
+import { navigateToLibrary, navigateToReader } from '@/utils/nav';
 import { splitLibraryOpenIds } from '@/utils/audiobook';
 import { listFormater, markBookDeleted } from '@/utils/book';
 import { getImportErrorMessage } from '@/services/errors';
 import { ingestFile } from '@/services/ingestService';
 import { saveBookMetadataEdit } from '@/services/bookMetadataEdit';
 import { eventDispatcher } from '@/utils/event';
-import { transferManager } from '@/services/transferManager';
-import { purgeCloudBookData } from '@/services/purgeCloudBookData';
-import { isReadestCloudStorageActive } from '@/services/sync/cloudSyncProvider';
 import { getFilename, getFolderImportGroupName, joinScannedPath } from '@/utils/path';
 import {
   extractCollectionPack,
@@ -48,26 +45,16 @@ import { impactFeedback } from '@tauri-apps/plugin-haptics';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
-import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useTheme } from '@/hooks/useTheme';
 import { useUICSS } from '@/hooks/useUICSS';
 import { useDemoBooks } from './hooks/useDemoBooks';
-import { useBooksSync } from './hooks/useBooksSync';
-import { useLibraryFileSync } from './hooks/useLibraryFileSync';
-import { useBookTransferActions } from './hooks/useBookTransferActions';
-import { useAbsOfflineDownload } from './hooks/useAbsOfflineDownload';
 import { useAutoImportFolders } from './hooks/useAutoImportFolders';
-import { useInboxDrainer } from '@/hooks/useInboxDrainer';
-import { useOPDSSubscriptions } from '@/hooks/useOPDSSubscriptions';
-import { useABSSync } from '@/hooks/useABSSync';
 import { useBookDataStore } from '@/store/bookDataStore';
-import { useTransferStore } from '@/store/transferStore';
 import { useBackgroundTexture } from '@/hooks/useBackgroundTexture';
 import { getLibraryViewSettings } from '@/helpers/settings';
 import { useAppUrlIngress } from '@/hooks/useAppUrlIngress';
@@ -101,7 +88,6 @@ import { MigrateDataWindow } from './components/MigrateDataWindow';
 import { BackupWindow } from './components/BackupWindow';
 import { CacheManagerWindow } from './components/CacheManagerWindow';
 import { useDragDropImport } from './hooks/useDragDropImport';
-import { useTransferQueue } from '@/hooks/useTransferQueue';
 import { useBookUILanguage } from '@/hooks/useBookUILanguage';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { Toast } from '@/components/Toast';
@@ -117,12 +103,9 @@ import ImportFromFolderDialog, {
 } from './components/ImportFromFolderDialog';
 import NowPlayingBar from './components/NowPlayingBar';
 import useShortcuts from '@/hooks/useShortcuts';
-import { useReplicaPull } from '@/hooks/useReplicaPull';
 import { useCustomFonts } from '@/hooks/useCustomFonts';
 import DropIndicator from '@/components/DropIndicator';
 import SettingsDialog from '@/components/settings/SettingsDialog';
-import ModalPortal from '@/components/ModalPortal';
-import TransferQueuePanel from './components/TransferQueuePanel';
 
 /** Skip tiny non-book artifacts during folder auto-scan (matches the manual import dialog default). */
 const AUTO_IMPORT_MIN_SIZE_BYTES = 20 * 1024;
@@ -202,12 +185,9 @@ const LibraryPageWithSearchParams = () => {
 const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchParams | null }) => {
   const router = useAppRouter();
   const { envConfig, appService } = useEnv();
-  const { token, user } = useAuth();
   const {
     library: libraryBooks,
     libraryLoaded: libraryLoadedFromDisk,
-    isSyncing,
-    syncProgress,
     updateBook,
     updateBooks,
     setLibrary,
@@ -225,34 +205,10 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   const { clearBookData } = useBookDataStore();
   const { settings, setSettings, saveSettings } = useSettingsStore();
   const { isSettingsDialogOpen, setSettingsDialogOpen } = useSettingsStore();
-  // Field selector, not `const { isTransferQueueOpen } = useTransferStore()`:
-  // a whole-store subscription re-renders the entire library tree on every
-  // transfer progress tick (~10/sec per active upload), freezing the app
-  // during a bulk cloud upload (issue #5047).
-  const isTransferQueueOpen = useTransferStore((state) => state.isTransferQueueOpen);
-
-  // Library page pulls user replicas (dictionaries, custom fonts,
-  // background textures, OPDS catalogs, Audiobookshelf servers, custom
-  // translators + prompts, custom TTS services, bundled settings). Deferred 10s; module-scoped
-  // dedup means a later navigation to the reader won't re-pull the same kind.
-  useReplicaPull({
-    kinds: [
-      'dictionary',
-      'font',
-      'texture',
-      'opds_catalog',
-      'abs_server',
-      'custom_translator',
-      'translation_prompt',
-      'custom_tts',
-      'settings',
-      'bookshelf',
-    ],
-  });
   // Hydrate the custom-font store from persisted settings so the Font
   // panel sees imported fonts even when opened straight from the
-  // library — the replica pull above is auth-gated and the reader's
-  // FoliateViewer hydration never runs without a book open.
+  // library — the reader's FoliateViewer hydration never runs without a
+  // book open.
   useCustomFonts();
   const [importMenuAnchor, setImportMenuAnchor] = useState<HTMLElement | null>(null);
   const [loading, setLoading] = useState(false);
@@ -306,11 +262,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     groupName: string;
     localized?: boolean;
   } | null>(null);
-  // Direct (non-queued) download progress, keyed by book hash. Entries are
-  // added and removed by useBookTransferActions, its only writer.
-  const [booksTransferProgress, setBooksTransferProgress] = useState<{
-    [key: string]: number;
-  }>({});
   const [pendingNavigationBookIds, setPendingNavigationBookIds] = useState<string[] | null>(null);
   const isInitiating = useRef(false);
 
@@ -373,38 +324,10 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   useOpenWithBooks();
   useOpenLaunchLinks();
   useHomeScreenWidgets();
-  useTransferQueue(libraryLoaded);
   useBookUILanguage(libraryBooks.find((b) => b.hash === settings.lastOpenBooks?.[0]));
 
-  const { pullLibrary, pushLibrary } = useBooksSync();
-  // Library-scoped auto-sync for the active third-party cloud provider (WebDAV /
-  // Google Drive): keeps library.json current on import / delete / book-close,
-  // parity with useBooksSync. No-op when no provider is enabled.
-  useLibraryFileSync();
-  const { checkOPDSSubscriptions } = useOPDSSubscriptions();
-  useABSSync();
-  useInboxDrainer();
   const { isDragging } = useDragDropImport();
 
-  usePullToRefresh(
-    scrollRef,
-    async () => {
-      if (!user) {
-        navigateToLogin(router);
-        return;
-      }
-      await pullLibrary(false, true);
-      checkOPDSSubscriptions(true);
-    },
-    async () => {
-      if (!user) {
-        navigateToLogin(router);
-        return;
-      }
-      await pullLibrary(true, true);
-      checkOPDSSubscriptions(true);
-    },
-  );
   useShortcuts({
     onToggleFullscreen: () => {
       if (!isTauriAppPlatform()) return false;
@@ -612,9 +535,9 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
                       transient: false,
                       groupId,
                       groupName,
-                      forceUpload: !!appService.isMobile && !!user,
+                      forceUpload: false,
                     },
-                    { appService, settings, isLoggedIn: !!user },
+                    { appService, settings, isLoggedIn: false },
                   );
                   if (book && bookIds.length === 0) {
                     bookIds.push(book.hash);
@@ -640,9 +563,9 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
               file,
               books: libraryBooks,
               transient: temp,
-              forceUpload: !!appService.isMobile && !!user,
+              forceUpload: false,
             },
-            { appService, settings, isLoggedIn: !!user },
+            { appService, settings, isLoggedIn: false },
           );
           if (book) {
             bookIds.push(book.hash);
@@ -723,20 +646,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   useEffect(() => {
     if (isInitiating.current) return;
     isInitiating.current = true;
-
-    const initLogin = async () => {
-      const appService = await envConfig.getAppService();
-      const settings = await appService.loadSettings();
-      if (token && user) {
-        if (!settings.keepLogin) {
-          settings.keepLogin = true;
-          setSettings(settings);
-          saveSettings(envConfig, settings);
-        }
-      } else if (settings.keepLogin) {
-        router.push('/auth');
-      }
-    };
 
     // Reuse the in-store library only when it was actually loaded from disk.
     // Gating on `length > 0` was unsafe: a transient "Open with" entry made the
@@ -828,7 +737,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       });
     };
 
-    initLogin().catch((error) => console.error('Failed to initialize login:', error));
     initLibrary().catch(recoverFromInitFailure);
     return () => {
       setCheckOpenWithBooks(false);
@@ -1035,7 +943,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
             groupId: resolvedGroupId,
             groupName: resolvedGroupName,
           },
-          { appService, settings: liveSettings, isLoggedIn: !!user, appBooksPrefix },
+          { appService, settings: liveSettings, isLoggedIn: false, appBooksPrefix },
         );
         if (!book) return null;
         successfulImports.push(book.title);
@@ -1079,8 +987,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     if (successfulImports.length > 0) {
       await checkpoint.flush();
     }
-
-    pushLibrary();
 
     if (!options.silent && failedImports.length > 1) {
       setFailedImportsModal(failedImports);
@@ -1192,88 +1098,30 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     scanAndImport: autoImportFromWatchedFolders,
   });
 
-  // Queue downloads (the TransferQueuePanel path) report progress into the
-  // transfer store instead of through this hook. Bookshelf reads them straight
-  // from the store via `selectActiveBookDownloadProgress` and merges them with
-  // this state, so `booksTransferProgress` keeps a single writer.
-  const { handleBookUpload, handleBookDownload } = useBookTransferActions(
-    envConfig,
-    appService,
-    updateBook,
-    setBooksTransferProgress,
-  );
-
+  // Removing a book is local: the file goes, the row stays as a tombstone so a
+  // re-import keeps its notes and progress. Purge also wipes the book's data
+  // folder (config, navigation, cover — issue #4615).
   const handleBookDelete = (deleteAction: DeleteAction) => {
-    return async (book: Book, syncBooks = true) => {
-      const deletionMessages = {
-        both: _('Book deleted: {{title}}', { title: book.title }),
-        cloud: _('Deleted cloud backup of the book: {{title}}', { title: book.title }),
-        local: _('Deleted local copy of the book: {{title}}', { title: book.title }),
-        purge: _('Purged book data: {{title}}', { title: book.title }),
-      };
-      const deletionFailMessages = {
-        both: _('Failed to delete book: {{title}}', { title: book.title }),
-        cloud: _('Failed to delete cloud backup of the book: {{title}}', { title: book.title }),
-        local: _('Failed to delete local copy of the book: {{title}}', { title: book.title }),
-        purge: _('Failed to purge book data: {{title}}', { title: book.title }),
-      };
-
+    return async (book: Book) => {
+      const purge = deleteAction === 'purge';
       try {
-        // Purge also erases the book's synced progress and notes, or the next
-        // open pulls them straight back (#6532). It runs first: if the network
-        // step fails, nothing irreversible has happened locally yet.
-        if (deleteAction === 'purge' && user) {
-          await purgeCloudBookData(book.hash);
-        }
-
-        // Handle local deletion immediately. Purge mirrors 'both' (tombstone +
-        // queued cloud delete) but hands 'purge' to deleteBook, which also wipes
-        // the entire Books/<hash>/ folder (config/nav/cover) — issue #4615.
-        if (deleteAction === 'local' || deleteAction === 'both' || deleteAction === 'purge') {
-          await appService?.deleteBook(book, deleteAction === 'purge' ? 'purge' : 'local');
-          if (deleteAction === 'both' || deleteAction === 'purge') {
-            // The tombstone also bumps `updatedAt`, so it outranks the row's
-            // own older page-turn progress in the whole-row sync merge — see
-            // markBookDeleted for what broke without that (#6663).
-            markBookDeleted(book, Date.now(), deleteAction === 'purge');
-          } else {
-            // "Remove from Device Only" must never leave stale authorization
-            // from an older delete/re-import cycle on the live row.
-            book.fileSyncDeletionRequestedAt = null;
-          }
-          await updateBook(envConfig, book);
-          clearBookData(book.hash);
-          if (syncBooks) pushLibrary();
-        }
-
-        // Cloud deletion. The transfer queue only speaks to Readest storage, so a
-        // book whose cloud copy lives on the selected third-party provider must
-        // not be routed through it — it would delete nothing. 'both' / 'purge'
-        // tombstoned the book above, and the file sync GCs a tombstoned book's
-        // remote directory on its next run, so the removal is already covered.
-        // ("Remove from Cloud Only" is not offered for those providers — see
-        // BookDetailModal.)
-        if (deleteAction === 'cloud' || deleteAction === 'both' || deleteAction === 'purge') {
-          if (isReadestCloudStorageActive(useSettingsStore.getState().settings)) {
-            const transferId = transferManager.queueDelete(book, 1, true);
-            if (!transferId) {
-              throw new Error('Failed to queue cloud deletion');
-            }
-          } else {
-            book.uploadedAt = null;
-            await updateBook(envConfig, book);
-          }
-        }
-
+        await appService?.deleteBook(book, purge ? 'purge' : 'local');
+        markBookDeleted(book, Date.now(), purge);
+        await updateBook(envConfig, book);
+        clearBookData(book.hash);
         eventDispatcher.dispatch('toast', {
           type: 'info',
           timeout: 1000,
-          message: deletionMessages[deleteAction],
+          message: purge
+            ? _('Purged book data: {{title}}', { title: book.title })
+            : _('Book deleted: {{title}}', { title: book.title }),
         });
         return true;
       } catch {
         eventDispatcher.dispatch('toast', {
-          message: deletionFailMessages[deleteAction],
+          message: purge
+            ? _('Failed to purge book data: {{title}}', { title: book.title })
+            : _('Failed to delete book: {{title}}', { title: book.title }),
           type: 'error',
         });
         return false;
@@ -1281,37 +1129,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     };
   };
 
-  // Audiobookshelf offline downloads (#6256): the shelf's context menu asks
-  // through events so the handlers need not be threaded through every shelf.
-  // Removing the copy is "Remove from Device Only".
-  const { handleBookOfflineDownload, handleBooksOfflineDownload, offlinePremiumLabel } =
-    useAbsOfflineDownload();
-  const offlineHandlersRef = useRef({
-    download: handleBooksOfflineDownload,
-    remove: handleBookDelete('local'),
-  });
-  offlineHandlersRef.current = {
-    download: handleBooksOfflineDownload,
-    remove: handleBookDelete('local'),
-  };
-  useEffect(() => {
-    // `books` from a select-mode bulk Download, `book` from a context menu.
-    const onDownload = (event: CustomEvent) => {
-      offlineHandlersRef.current.download(event.detail.books ?? [event.detail.book]);
-    };
-    const onRemove = async (event: CustomEvent) => {
-      await offlineHandlersRef.current.remove(event.detail.book);
-    };
-    eventDispatcher.on('abs-offline-download', onDownload);
-    eventDispatcher.on('abs-offline-remove', onRemove);
-    return () => {
-      eventDispatcher.off('abs-offline-download', onDownload);
-      eventDispatcher.off('abs-offline-remove', onRemove);
-    };
-  }, []);
-
   const handleUpdateMetadata = (book: Book, metadata: BookMetadata, tags: string[]) =>
-    saveBookMetadataEdit(envConfig, book, metadata, tags, !!user);
+    saveBookMetadataEdit(envConfig, book, metadata, tags, false);
 
   const handleMetadataValueClick = (type: 'tag' | 'subject', value: string) => {
     const groupBy = type === 'tag' ? LibraryGroupByType.Tag : LibraryGroupByType.Subject;
@@ -1950,18 +1769,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           value={librarySearchProgress ?? 0}
           max={100}
         />
-        <progress
-          aria-label={_('Library Sync Progress')}
-          aria-hidden={isSyncing ? 'false' : 'true'}
-          className={clsx(
-            'progress progress-success absolute bottom-0 left-0 right-0 h-1 translate-y-[2px] transition-opacity duration-200 sm:translate-y-[4px]',
-            isSyncing ? 'opacity-100' : 'opacity-0',
-          )}
-          value={syncProgress * 100}
-          max='100'
-        />
       </div>
-      {(loading || isSyncing) && (
+      {loading && (
         <div className='fixed inset-0 z-50 flex items-center justify-center'>
           <Spinner loading />
         </div>
@@ -2059,15 +1868,11 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
               isSelectNone={isSelectNone}
               onScrollerRef={handleScrollerRef}
               handleImportBooks={setImportMenuAnchor}
-              handleBookUpload={handleBookUpload}
-              handleBookDownload={handleBookDownload}
               handleBookDelete={handleBookDelete('both')}
               handleBookPurge={handleBookDelete('purge')}
               handleSetSelectMode={handleSetSelectMode}
               handleShowDetailsBook={handleShowDetailsBook}
               handleLibraryNavigation={handleLibraryNavigation}
-              booksTransferProgress={booksTransferProgress}
-              handlePushLibrary={pushLibrary}
               onSearchContents={() => handleSearchTargetChange('text')}
               onSearchProgress={setLibrarySearchProgress}
               contentSearch={
@@ -2095,27 +1900,11 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           isOpen={!!showDetailsBook}
           book={showDetailsBook}
           onClose={() => setShowDetailsBook(null)}
-          handleBookUpload={handleBookUpload}
-          handleBookDownload={handleBookDownload}
           handleBookDelete={handleBookDelete('both')}
-          // Readest storage only. A third-party provider mirrors the library, so
-          // removing just its cloud copy is not expressible: the next sync would
-          // upload the still-local book straight back (#5084).
-          handleBookDeleteCloudBackup={
-            isReadestCloudStorageActive(settings) ? handleBookDelete('cloud') : undefined
-          }
-          handleBookDeleteLocalCopy={handleBookDelete('local')}
           handleBookPurge={handleBookDelete('purge')}
           handleBookMetadataUpdate={handleUpdateMetadata}
-          handleBookOfflineDownload={isTauriAppPlatform() ? handleBookOfflineDownload : undefined}
-          offlinePremiumLabel={offlinePremiumLabel}
           onMetadataValueClick={handleMetadataValueClick}
         />
-      )}
-      {isTransferQueueOpen && (
-        <ModalPortal>
-          <TransferQueuePanel />
-        </ModalPortal>
       )}
       <AboutWindow />
       <ReadingStatsDialog />

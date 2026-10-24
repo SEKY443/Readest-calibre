@@ -25,7 +25,6 @@ import { getBookDataAttributes } from '@/utils/book';
 import { isForcedMobileLayout } from '../utils/mobileLayout';
 import { HighlighterIcon } from '@/components/HighlighterIcon';
 import Dropdown from '@/components/Dropdown';
-import ModalPortal from '@/components/ModalPortal';
 import WindowButtons from '@/components/WindowButtons';
 import QuickActionMenu from './annotator/QuickActionMenu';
 import SidebarToggler from './SidebarToggler';
@@ -33,7 +32,6 @@ import BookmarkToggler from './BookmarkToggler';
 import NotebookToggler from './NotebookToggler';
 import TranslationToggler from './TranslationToggler';
 import ViewMenu from './ViewMenu';
-import SyncInfoDialog from './SyncInfoDialog';
 
 interface HeaderBarProps {
   bookKey: string;
@@ -68,24 +66,10 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const { isDarkMode, systemUIVisible, statusBarHeight, isIPhoneDuo } = useThemeStore();
   const { isSideBarVisible, getIsSideBarVisible } = useSidebarStore();
   const { getView, getViewSettings, setHoveredBookKey } = useReaderStore();
-  const { getBookData, getConfig } = useBookDataStore();
+  const { getBookData } = useBookDataStore();
   const viewSettings = getViewSettings(bookKey);
   const bookData = getBookData(bookKey);
-  const bookConfig = getConfig(bookKey);
-  // Readest Cloud's per-book stamps. Includes the PUSH stamps so this agrees
-  // with the View menu's sync row, which has always counted them — otherwise
-  // the row could read "Synced 2 minutes ago" while this dialog said "Never
-  // synced" for the same book.
-  const nativeLastSyncedAt =
-    Math.max(
-      bookConfig?.lastSyncedAtConfig || 0,
-      bookConfig?.lastSyncedAtNotes || 0,
-      bookConfig?.lastPushedAtConfig || 0,
-      bookConfig?.lastPushedAtNotes || 0,
-    ) || undefined;
-
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isMetaHashDialogOpen, setIsMetaHashDialogOpen] = useState(false);
   const [headerWidth, setHeaderWidth] = useState(0);
   const view = getView(bookKey);
   const iconSize18 = useResponsiveSize(18);
@@ -357,23 +341,8 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
             toggleButton={<MdOutlineMenu />}
             onToggle={handleToggleDropdown}
           >
-            <ViewMenu
-              bookKey={bookKey}
-              onShowMetaHashDialog={() => setIsMetaHashDialogOpen(true)}
-            />
+            <ViewMenu bookKey={bookKey} />
           </Dropdown>
-          {isMetaHashDialogOpen && (
-            <ModalPortal showOverlay={false}>
-              <SyncInfoDialog
-                isOpen={isMetaHashDialogOpen}
-                bookKey={bookKey}
-                metadata={bookData?.bookDoc?.metadata ?? bookData?.book?.metadata}
-                storedMetaHash={bookData?.book?.metaHash}
-                nativeLastSyncedAt={nativeLastSyncedAt}
-                onClose={() => setIsMetaHashDialogOpen(false)}
-              />
-            </ModalPortal>
-          )}
           <WindowButtons
             className='window-buttons flex items-center'
             headerRef={headerRef}

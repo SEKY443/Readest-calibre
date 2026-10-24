@@ -4,7 +4,6 @@ import { getCurrent } from '@tauri-apps/plugin-deep-link';
 import { useEnv } from '@/context/EnvContext';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useReaderStore } from '@/store/readerStore';
-import { useBookTransferActions } from '@/app/library/hooks/useBookTransferActions';
 import { isTauriAppPlatform } from '@/services/environment';
 import { LibraryGroupByType } from '@/types/settings';
 import { isAudiobook } from '@/utils/audiobook';
@@ -19,12 +18,9 @@ import {
 import { setPendingTTSAutoplay } from '@/utils/ttsAutoplay';
 import { isMainAppWindow } from '@/utils/window';
 import { markLaunchUrl } from '@/utils/deeplinkConsume';
-import { useMakeBookAvailable } from './useMakeBookAvailable';
 import { useTranslation } from './useTranslation';
 
 // A link tap has nothing to show download progress on, so the download plumbing
-// gets no-op sinks (module-scoped: `makeBookAvailable` is memoized on them).
-const noop = () => {};
 
 // Module-scoped: getCurrent() keeps returning the launch URL for the whole
 // session, so without this every remount (library <-> reader) would re-read it.
@@ -63,11 +59,8 @@ const releaseLaunchLinkGate = () => useLibraryStore.getState().setCheckPendingLa
 export function useOpenLaunchLinks() {
   const _ = useTranslation();
   const router = useRouter();
-  const { envConfig, appService } = useEnv();
+  const { appService } = useEnv();
   const getBookByHash = useLibraryStore((s) => s.getBookByHash);
-  const updateBook = useLibraryStore((s) => s.updateBook);
-  const { handleBookDownload } = useBookTransferActions(envConfig, appService, updateBook, noop);
-  const makeBookAvailable = useMakeBookAvailable({ setLoading: noop, handleBookDownload });
 
   // Opens a book, at `cfi` when given. Every branch that stays put releases the
   // Library gate; the ones that navigate away rely on its unmount release.
@@ -102,9 +95,8 @@ export function useOpenLaunchLinks() {
         }
       }
 
-      // A cloud-synced book can arrive with no file; fetch it first, as a
-      // library tap does, or the reader hangs on the spinner.
-      if (!(await makeBookAvailable(book))) {
+      // A moved or deleted file would leave the reader hanging on the spinner.
+      if (!(await appService?.isBookAvailable(book))) {
         releaseLaunchLinkGate();
         return;
       }

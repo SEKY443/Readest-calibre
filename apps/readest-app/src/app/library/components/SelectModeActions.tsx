@@ -6,7 +6,6 @@ import {
   MdOutlineCancel,
   MdInfoOutline,
   MdCheckCircleOutline,
-  MdOutlineCloudDownload,
   MdWifiTethering,
   MdLabelOutline,
   MdOutlineArchive,
@@ -28,14 +27,12 @@ interface SelectModeActionsProps {
   sendEnabled?: boolean;
   // False when nothing in the selection can be pulled from the cloud — every
   // selected book is either already on this device or was never uploaded.
-  canDownload?: boolean;
   onOpen: () => void;
   onGroup: () => void;
   onTag: () => void;
   onDetails: () => void;
   onStatus: () => void;
   // Queues every cloud-only book in the selection, groups included (#5244).
-  onDownload: () => void;
   // The macOS / iPad share popover is anchored to the selected book's
   // cover (located via its data-book-hash attribute), not to this
   // button — the user's visual focus is on the cover they just tapped.
@@ -59,13 +56,11 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
   selectedBooks,
   safeAreaBottom,
   sendEnabled = true,
-  canDownload = false,
   onOpen,
   onGroup,
   onTag,
   onDetails,
   onStatus,
-  onDownload,
   onSend,
   sendNearbyEnabled = false,
   onSendNearby,
@@ -166,16 +161,6 @@ const SelectModeActions: React.FC<SelectModeActionsProps> = ({
         >
           <MdInfoOutline />
           <div>{_('Details')}</div>
-        </button>
-        <button
-          onClick={onDownload}
-          className={clsx(
-            'flex flex-col items-center justify-center gap-1',
-            !canDownload && 'btn-disabled opacity-50',
-          )}
-        >
-          <MdOutlineCloudDownload />
-          <div>{_('Download')}</div>
         </button>
         {sendEnabled && (
           <button

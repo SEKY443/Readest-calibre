@@ -42,7 +42,6 @@ const baseProps = {
   onTag: noop,
   onDetails: noop,
   onStatus: noop,
-  onDownload: noop,
   onSend: noop,
   onDelete: noop,
   onCancel: noop,
@@ -97,8 +96,18 @@ describe('SelectModeActions height reporting', () => {
   });
 });
 
-// Bulk download (#5244): selecting a group is the only practical way to pull a
-// few hundred books onto a new device.
+describe('SelectModeActions layout', () => {
+  it('offers no cloud download action and keeps tag right after group', () => {
+    render(<SelectModeActions {...baseProps} />);
+
+    const labels = Array.from(document.querySelectorAll('button')).map((button) =>
+      button.textContent?.trim(),
+    );
+    expect(labels).not.toContain('Download');
+    expect(labels.slice(0, 3)).toEqual(['Open', 'Group', 'Tag']);
+  });
+});
+
 describe('SelectModeActions tag', () => {
   it('opens tagging when the tag action is tapped', () => {
     const onTag = vi.fn();
@@ -115,42 +124,6 @@ describe('SelectModeActions tag', () => {
     expect(getAction('Tag').className).toContain('btn-disabled');
     // Natively disabled too, so keyboard activation cannot open it.
     expect(getAction('Tag').disabled).toBe(true);
-  });
-});
-
-describe('SelectModeActions download', () => {
-  it('queues the selection when the download action is tapped', () => {
-    const onDownload = vi.fn();
-    render(<SelectModeActions {...baseProps} canDownload onDownload={onDownload} />);
-
-    fireEvent.click(getAction('Download'));
-
-    expect(onDownload).toHaveBeenCalledTimes(1);
-  });
-
-  it('disables the download action when nothing in the selection is uploaded', () => {
-    render(<SelectModeActions {...baseProps} canDownload={false} />);
-
-    expect(getAction('Download').className).toContain('btn-disabled');
-  });
-
-  it('places tag right after group and download right after details', () => {
-    render(<SelectModeActions {...baseProps} canDownload />);
-
-    const labels = Array.from(document.querySelectorAll('button')).map((button) =>
-      button.textContent?.trim(),
-    );
-    expect(labels).toEqual([
-      'Open',
-      'Group',
-      'Tag',
-      'Status',
-      'Details',
-      'Download',
-      'Send',
-      'Delete',
-      'Cancel',
-    ]);
   });
 });
 

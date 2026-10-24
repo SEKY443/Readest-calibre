@@ -13,9 +13,7 @@ import { useEnv } from '@/context/EnvContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useAutoFocus } from '@/hooks/useAutoFocus';
 import { useSettingsStore } from '@/store/settingsStore';
-import { isAbsBookOrphaned, useABSServerStore } from '@/store/absServerStore';
 import { useLibraryStore } from '@/store/libraryStore';
-import { selectActiveBookDownloadProgress, useTransferStore } from '@/store/transferStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useMedianPageDurationsSecs } from '@/hooks/useMedianPageDurationSecs';
 import { useBookshelfDate } from '@/hooks/useBookshelfDate';
@@ -29,8 +27,6 @@ import {
   getCommonGroupName,
   findSelectedManualGroup,
   resolveCurrentShelfBooks,
-  selectAbsOfflineBooks,
-  selectDownloadableBooks,
   withReadingStatus,
 } from '../utils/libraryUtils';
 import { readBookshelves } from '@/services/bookshelves/state';
@@ -59,9 +55,7 @@ import Spinner from '@/components/Spinner';
 import ModalPortal from '@/components/ModalPortal';
 import BookshelfItem from './BookshelfItem';
 import SelectModeActions from './SelectModeActions';
-import ShareBookDialog from './ShareBookDialog';
 import { createCollectionPack, READEST_PACK_MIME } from '@/services/pack/packService';
-import { useAuth } from '@/context/AuthContext';
 import GroupingModal from './GroupingModal';
 import TaggingModal from './TaggingModal';
 import SetStatusAlert from './SetStatusAlert';
@@ -80,19 +74,11 @@ interface BookshelfProps {
   isSelectNone: boolean;
   onScrollerRef: (el: HTMLDivElement | null) => void;
   handleImportBooks: (anchor: HTMLElement) => void;
-  handleBookDownload: (
-    book: Book,
-    options?: { redownload?: boolean; queued?: boolean; silent?: boolean },
-  ) => Promise<boolean>;
-  handleBookUpload: (book: Book, syncBooks?: boolean) => Promise<boolean>;
-  handleBookDelete: (book: Book, syncBooks?: boolean) => Promise<boolean>;
-  handleBookPurge: (book: Book, syncBooks?: boolean) => Promise<boolean>;
+  handleBookDelete: (book: Book) => Promise<boolean>;
+  handleBookPurge: (book: Book) => Promise<boolean>;
   handleSetSelectMode: (selectMode: boolean) => void;
   handleShowDetailsBook: (book: Book) => void;
   handleLibraryNavigation: (targetGroup: string, shelfId?: string) => void;
-  handlePushLibrary: () => Promise<void>;
-  /** Direct (non-queued) downloads only; queue transfers are read from the store. */
-  booksTransferProgress: { [key: string]: number };
   contentSearch: ContentSearchRequest | null;
   onSearchContents: () => void;
   onSearchProgress?: (value: number | null) => void;
@@ -107,15 +93,11 @@ const Bookshelf: React.FC<BookshelfProps> = ({
   isSelectNone,
   onScrollerRef,
   handleImportBooks,
-  handleBookUpload,
-  handleBookDownload,
   handleBookDelete,
   handleBookPurge,
   handleSetSelectMode,
   handleShowDetailsBook,
   handleLibraryNavigation,
-  handlePushLibrary,
-  booksTransferProgress,
   contentSearch,
   onSearchContents,
   onSearchProgress,
@@ -245,20 +227,9 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     [router, searchParams],
   );
 
-  // ABS books whose server row hasn't reached this device (or was removed)
-  // can't stream, have no cover source, and can't be opened — hide them from
-  // every shelf derivation (grid, groups, recent shelf, search). They stay in
-  // the store and keep syncing; they reappear the moment the server row
-  // lands. `absServers` and `settings.absServers` are deps because the orphan
-  // check reads the server store with a settings fallback, both of which
-  // hydrate asynchronously after the cached library first renders. Keying on
-  // the one settings field it reads keeps unrelated settings writes from
-  // re-filtering and re-sorting every shelf.
-  const absServers = useABSServerStore((state) => state.servers);
   const visibleBooks = useMemo(
-    () => libraryBooks.filter((book) => !book.deletedAt && !isAbsBookOrphaned(book)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [libraryBooks, absServers, settings.absServers],
+    () => libraryBooks.filter((book) => !book.deletedAt),
+    [libraryBooks],
   );
 
   const filteredBooks = useMemo(() => {
@@ -504,9 +475,8 @@ const Bookshelf: React.FC<BookshelfProps> = ({
         break;
       }
       const batch = books.slice(i, i + concurrency);
-      await Promise.all(batch.map((book) => deleteBook(book, false)));
+      await Promise.all(batch.map((book) => deleteBook(book)));
     }
-    handlePushLibrary();
     setSelectedBooks([]);
     setShowDeleteAlert(false);
     setShowSelectModeActions(true);
@@ -790,31 +760,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     };
   }, []);
 
-  const { user } = useAuth();
-  const [shareDialogBook, setShareDialogBook] = useState<Book | null>(null);
-
-  useEffect(() => {
-    const handleShareIntent = (event: CustomEvent) => {
-      const book = (event.detail as { book?: Book } | undefined)?.book;
-      if (!book) return;
-      if (!user) {
-        // Logged-out users can't share their own files; route through the
-        // login flow instead. The /auth route preserves a return path.
-        eventDispatcher.dispatch('toast', {
-          type: 'info',
-          message: _('Sign in to share books'),
-          timeout: 2500,
-        });
-        return;
-      }
-      setShareDialogBook(book);
-    };
-    eventDispatcher.on('show-share-dialog', handleShareIntent);
-    return () => {
-      eventDispatcher.off('show-share-dialog', handleShareIntent);
-    };
-  }, [user, _]);
-
   // OverlayScrollbars + Virtuoso integration: Virtuoso manages its own
   // scroller; OverlayScrollbars wraps it for overlay scrollbar rendering.
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
@@ -852,72 +797,10 @@ const Bookshelf: React.FC<BookshelfProps> = ({
 
   const selectedBooks = getSelectedBooks();
 
-  // Bulk download (#5244): a selected group stands in for every book it shows,
-  // which is how a 300-book folder gets onto a new device in one action. Only
-  // worth computing while the select-mode bar is up.
-  const downloadableBooks = isSelectMode
-    ? selectDownloadableBooks(selectedBooks, sortedBookshelfItems, filteredBooks)
-    : [];
-  // Audiobookshelf audiobooks have no cloud copy; Download keeps them on the
-  // device instead (#6256), which needs a native filesystem.
-  const absOfflineBooks =
-    isSelectMode && isTauriAppPlatform()
-      ? selectAbsOfflineBooks(selectedBooks, sortedBookshelfItems, filteredBooks)
-      : [];
-
-  const downloadSelectedBooks = async () => {
-    const books = downloadableBooks;
-    if (books.length === 0 && absOfflineBooks.length === 0) return;
-    handleSetSelectMode(false);
-    // The library page owns the premium gate (useAbsOfflineDownload).
-    if (absOfflineBooks.length > 0) {
-      eventDispatcher.dispatch('abs-offline-download', { books: absOfflineBooks });
-    }
-    if (books.length === 0) return;
-    // One summary up front rather than a toast per book: the Readest Cloud
-    // path returns as soon as each book is queued, but a file backend
-    // actually fetches them, and either way the user needs immediate feedback
-    // that the batch started.
-    eventDispatcher.dispatch('toast', {
-      type: 'info',
-      timeout: 2000,
-      message: _('Downloading {{count}} book(s)', { count: books.length }),
-    });
-    // Batched like the bulk delete path so a file backend isn't hit with
-    // hundreds of simultaneous fetches.
-    const concurrency = 20;
-    let failed = 0;
-    for (let i = 0; i < books.length; i += concurrency) {
-      const batch = books.slice(i, i + concurrency);
-      const results = await Promise.all(
-        batch.map((book) => handleBookDownload(book, { queued: true, silent: true })),
-      );
-      failed += results.filter((ok) => !ok).length;
-    }
-    if (failed > 0) {
-      eventDispatcher.dispatch('toast', {
-        type: 'error',
-        message: _('Failed to download {{count}} book(s)', { count: failed }),
-      });
-    }
-  };
-
-  const { openBook } = useOpenBook({ setLoading, handleBookDownload });
+  const { openBook } = useOpenBook();
   const openSearchResult = useCallback(
     (book: Book, cfi: string) => openBook(book, cfi, { highlightSearchResult: true }),
     [openBook],
-  );
-
-  // Cover transfer overlay progress for every book on screen, from both
-  // sources: queued downloads live in the transfer store, direct ones in
-  // `booksTransferProgress`. Merged on read so neither has to reconcile
-  // against the other's lifecycle, and so the recent strip and the grid
-  // cannot disagree about the same book. Selecting `transfers` keeps the
-  // subscription off the store's unrelated UI fields.
-  const transfers = useTransferStore((state) => state.transfers);
-  const transferProgress = useMemo(
-    () => ({ ...selectActiveBookDownloadProgress(transfers), ...booksTransferProgress }),
-    [transfers, booksTransferProgress],
   );
 
   // Reserve enough trailing space for the fixed select-mode action bar so the
@@ -943,17 +826,13 @@ const Bookshelf: React.FC<BookshelfProps> = ({
             : item.books.every((book) => selectedBookSet.has(book.hash)) ||
               selectedBookSet.has(item.id)
         }
-        setLoading={setLoading}
         toggleSelection={(id) => toggleSelection(id, 'books' in item ? item : undefined)}
         handleGroupBooks={groupSelectedBooks}
-        handleBookUpload={handleBookUpload}
-        handleBookDownload={handleBookDownload}
         handleBookDelete={handleBookDelete}
         handleSetSelectMode={handleSetSelectMode}
         handleShowDetailsBook={handleShowDetailsBook}
         handleLibraryNavigation={(group) => handleLibraryNavigation(group, shelf.id)}
         handleUpdateReadingStatus={handleUpdateReadingStatus}
-        transferProgress={'hash' in item ? (transferProgress[item.hash] ?? null) : null}
         showTimeRemaining={
           shelf.sort.by === 'timeRemaining' || shelf.sort.thenBy === 'timeRemaining'
         }
@@ -965,14 +844,11 @@ const Bookshelf: React.FC<BookshelfProps> = ({
       selectedBookSet,
       toggleSelection,
       groupSelectedBooks,
-      handleBookUpload,
-      handleBookDownload,
       handleBookDelete,
       handleSetSelectMode,
       handleShowDetailsBook,
       handleLibraryNavigation,
       handleUpdateReadingStatus,
-      transferProgress,
       showSeriesIndex,
     ],
   );
@@ -1094,13 +970,11 @@ const Bookshelf: React.FC<BookshelfProps> = ({
           }
           sendNearbyEnabled={isTauriAppPlatform() && isLocalSendEnabled()}
           onSendNearby={sendSelectedNearby}
-          canDownload={downloadableBooks.length + absOfflineBooks.length > 0}
           onOpen={openSelectedBooks}
           onGroup={groupSelectedBooks}
           onTag={tagSelectedBooks}
           onDetails={openBookDetails}
           onStatus={showStatusSelection}
-          onDownload={downloadSelectedBooks}
           onSend={sendSelectedBook}
           onPack={handlePackSelectedBooks}
           onDelete={deleteSelectedBooks}
@@ -1174,11 +1048,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
           onUpdateStatus={updateBooksStatus}
         />
       )}
-      <ShareBookDialog
-        isOpen={!!shareDialogBook}
-        book={shareDialogBook}
-        onClose={() => setShareDialogBook(null)}
-      />
     </div>
   );
 };

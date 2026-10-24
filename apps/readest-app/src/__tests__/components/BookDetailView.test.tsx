@@ -96,73 +96,24 @@ const renderView = (extra?: Partial<React.ComponentProps<typeof BookDetailView>>
         metadata={null}
         fileSize={1024}
         onDelete={vi.fn()}
-        onDeleteCloudBackup={vi.fn()}
-        onDeleteLocalCopy={vi.fn()}
         {...extra}
       />
     </DropdownProvider>,
   );
 
-describe('BookDetailView delete dropdown layout', () => {
-  it('places dropdown-center on the parent dropdown so the menu stays in flow', () => {
-    const { container } = renderView();
-    const toggle = container.querySelector('button[aria-label="Delete Book Options"]');
-    expect(toggle).toBeTruthy();
-    fireEvent.click(toggle!);
-
-    // The parent <details> should center its absolutely positioned content.
-    const details = container.querySelector('details.dropdown');
-    expect(details).toBeTruthy();
-    expect(details!.className).toContain('dropdown-center');
-
-    // The inner menu must NOT carry dropdown-center (which would force
-    // position: absolute on it and detach the menu from its anchor — the bug
-    // reported in https://github.com/readest/readest/issues/3940 where the
-    // menu shifted to the right when items were clicked).
-    const menu = container.querySelector('.delete-menu');
-    expect(menu).toBeTruthy();
-    expect(menu!.className).not.toContain('dropdown-center');
-    // It should keep position: relative via the relative! override so it
-    // anchors against the centered parent.
-    expect(menu!.className).toContain('relative!');
-  });
-});
-
-describe('BookDetailView More menu (Goodreads + Share)', () => {
+describe('BookDetailView More menu (Goodreads + Export)', () => {
   const openMore = (container: HTMLElement) => {
     const toggle = container.querySelector('button[aria-label="More Actions"]');
     expect(toggle).toBeTruthy();
     fireEvent.click(toggle!);
   };
 
-  it('folds Goodreads and Share into the hamburger menu', () => {
-    const { container, getByText } = renderView({ onShare: vi.fn(), shareEnabled: true });
-    // Goodreads is no longer a standalone icon button outside the menu.
+  it('folds Goodreads into the hamburger menu and offers no Share', () => {
+    const { container, getByText, queryByText } = renderView();
     expect(container.querySelector('button[aria-label="More Actions"]')).toBeTruthy();
     openMore(container);
     expect(getByText('Search on Goodreads')).toBeTruthy();
-    expect(getByText('Share Book')).toBeTruthy();
-  });
-
-  it('enables Share and calls onShare when the book is shareable', () => {
-    const onShare = vi.fn();
-    const { container, getByText } = renderView({ onShare, shareEnabled: true });
-    openMore(container);
-    const shareButton = getByText('Share Book').closest('button');
-    expect(shareButton).toBeTruthy();
-    expect(shareButton!.disabled).toBe(false);
-    fireEvent.click(shareButton!);
-    expect(onShare).toHaveBeenCalledTimes(1);
-  });
-
-  it('disables Share when not shareable (logged out or no local file)', () => {
-    const onShare = vi.fn();
-    const { container, getByText } = renderView({ onShare, shareEnabled: false });
-    openMore(container);
-    const shareButton = getByText('Share Book').closest('button');
-    expect(shareButton!.disabled).toBe(true);
-    fireEvent.click(shareButton!);
-    expect(onShare).not.toHaveBeenCalled();
+    expect(queryByText('Share Book')).toBeNull();
   });
 
   it('keeps Export in the More menu and calls onExport when the file exists', () => {
@@ -187,17 +138,14 @@ describe('BookDetailView More menu (Goodreads + Share)', () => {
   });
 });
 
-describe('BookDetailView delete dropdown (purge folded into the confirm alert)', () => {
-  it('no longer offers a Purge Data action and keeps the three remove options', () => {
-    const { container, queryByText } = renderView();
-    const toggle = container.querySelector('button[aria-label="Delete Book Options"]');
-    fireEvent.click(toggle!);
-    // Purge is now an opt-in toggle on the delete confirmation alert, not a
-    // standalone menu item.
-    expect(queryByText('Purge Data')).toBeNull();
-    expect(queryByText('Remove from Cloud & Device')).toBeTruthy();
-    expect(queryByText('Remove from Cloud Only')).toBeTruthy();
-    expect(queryByText('Remove from Device Only')).toBeTruthy();
+describe('BookDetailView delete', () => {
+  it('has a single Delete button instead of cloud/device removal options', () => {
+    const onDelete = vi.fn();
+    const { getByRole, queryByText } = renderView({ onDelete });
+    fireEvent.click(getByRole('button', { name: 'Delete' }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(queryByText('Remove from Cloud Only')).toBeNull();
+    expect(queryByText('Remove from Device Only')).toBeNull();
   });
 });
 
@@ -289,41 +237,6 @@ describe('BookDetailView cover viewer', () => {
     fireEvent.click(findViewer()!.querySelector('button[aria-label="Close"]')!);
     expect(findViewer()).toBeNull();
     expect(container.querySelector('button[aria-label="View Book Cover"]')).toBeTruthy();
-  });
-});
-
-describe('BookDetailView offline Audiobookshelf download (#6256)', () => {
-  const absBook = (overrides?: Partial<Book>) =>
-    makeBook({
-      format: 'ABS',
-      filePath: 'abs://srv1/item1',
-      downloadedAt: null,
-      uploadedAt: null,
-      ...overrides,
-    });
-
-  it('offers the download with a Premium badge for users who need to upgrade', () => {
-    const onDownloadOffline = vi.fn();
-    const { getByRole, getByText } = renderView({
-      book: absBook(),
-      onDownloadOffline,
-      offlinePremiumLabel: 'Premium',
-    });
-
-    fireEvent.click(getByRole('button', { name: /Download for Offline/ }));
-    expect(onDownloadOffline).toHaveBeenCalledTimes(1);
-    expect(getByText('Premium')).toBeTruthy();
-  });
-
-  it('swaps the download for Remove from Device Only once the book is on the device', () => {
-    const { queryByRole, container, getByText } = renderView({
-      book: absBook({ absDownloadedAt: 1 }),
-      onDownloadOffline: vi.fn(),
-    });
-
-    expect(queryByRole('button', { name: /Download for Offline/ })).toBeNull();
-    fireEvent.click(container.querySelector('button[aria-label="Delete Book Options"]')!);
-    expect(getByText('Remove from Device Only').closest('button')!.disabled).toBe(false);
   });
 });
 

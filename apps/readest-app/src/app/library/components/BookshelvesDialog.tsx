@@ -524,12 +524,8 @@ export function BookshelvesEditor({
           skeuomorphicCovers={shelf.skeuomorphicCovers}
           isSelectMode={false}
           itemSelected={false}
-          transferProgress={null}
-          setLoading={noop}
           toggleSelection={noop}
           handleGroupBooks={noop}
-          handleBookUpload={noopAsync}
-          handleBookDownload={noopAsync}
           handleBookDelete={noopAsync}
           handleSetSelectMode={noop}
           handleShowDetailsBook={noop}

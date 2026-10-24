@@ -44,7 +44,9 @@ vi.mock('@/services/environment', async (orig) => {
   const actual = await orig<typeof import('@/services/environment')>();
   return { ...actual, isTauriAppPlatform: () => true };
 });
-vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: {} }) }));
+vi.mock('@/context/EnvContext', () => ({
+  useEnv: () => ({ appService: { isBookAvailable: async () => true } }),
+}));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (k: string) => k }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: routerPushMock }) }));
 vi.mock('@/utils/nav', () => ({

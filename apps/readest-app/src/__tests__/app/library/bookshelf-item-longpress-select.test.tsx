@@ -82,15 +82,11 @@ const Harness = ({ onToggle }: { onToggle: (id: string) => void }) => {
       coverFit='crop'
       isSelectMode={isSelectMode}
       itemSelected={selected}
-      transferProgress={null}
-      setLoading={vi.fn()}
       toggleSelection={(id: string) => {
         setSelected((prev) => !prev);
         onToggle(id);
       }}
       handleGroupBooks={vi.fn()}
-      handleBookDownload={vi.fn(async () => true)}
-      handleBookUpload={vi.fn(async () => true)}
       handleBookDelete={vi.fn(async () => true)}
       handleSetSelectMode={setIsSelectMode}
       handleShowDetailsBook={vi.fn()}
@@ -189,12 +185,8 @@ describe('long-press selection on Android (issue #5596)', () => {
           coverFit='crop'
           isSelectMode
           itemSelected={false}
-          transferProgress={null}
-          setLoading={vi.fn()}
           toggleSelection={() => onSelection(group.books.map((member) => member.hash))}
           handleGroupBooks={vi.fn()}
-          handleBookDownload={vi.fn(async () => true)}
-          handleBookUpload={vi.fn(async () => true)}
           handleBookDelete={vi.fn(async () => true)}
           handleSetSelectMode={vi.fn()}
           handleShowDetailsBook={vi.fn()}

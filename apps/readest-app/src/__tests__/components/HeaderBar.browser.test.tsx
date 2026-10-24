@@ -87,7 +87,6 @@ vi.mock('@/app/reader/components/ViewMenu', () => ({
     </Menu>
   ),
 }));
-vi.mock('@/app/reader/components/SyncInfoDialog', () => ({ default: () => null }));
 vi.mock('@/components/ModalPortal', () => ({ default: () => null }));
 
 const insets = { top: 0, right: 0, bottom: 0, left: 0 };

@@ -1044,12 +1044,7 @@ export type BookContextMenuItemId =
   | 'showDetails'
   | 'showInFinder'
   | 'searchGoodreads'
-  | 'download'
-  | 'upload'
-  | 'share'
   | 'sendNearby'
-  | 'offlineDownload'
-  | 'offlineRemove'
   | 'delete';
 
 /**
@@ -1163,7 +1158,7 @@ export const pickFresherMetadata = (
  */
 export const getBookContextMenuItemIds = (
   book: Book,
-  opts?: { localSend?: boolean; absOffline?: boolean },
+  opts?: { localSend?: boolean },
 ): BookContextMenuItemId[] => {
   const ids: BookContextMenuItemId[] = ['select', 'group'];
   ids.push(book.readingStatus === 'finished' ? 'markUnread' : 'markFinished');
@@ -1177,22 +1172,8 @@ export const getBookContextMenuItemIds = (
     ids.push('clearStatus');
   }
   ids.push('showDetails', 'showInFinder', 'searchGoodreads');
-  // A feed book has no file to move: every transfer action would fail, and the
-  // share dialog uploads before it can hand out a link (issue #5307).
-  if (!isFeedBook(book)) {
-    if (book.uploadedAt && !book.downloadedAt) ids.push('download');
-    if (!book.uploadedAt && book.downloadedAt) ids.push('upload');
-    // Share is offered for any local-or-uploaded book; the dialog uploads first
-    // if the book hasn't been pushed yet.
-    if (book.downloadedAt || book.uploadedAt) ids.push('share');
-    // LocalSend needs the file on this device; cloud-only books are excluded.
-    if (opts?.localSend && (book.downloadedAt || book.filePath)) ids.push('sendNearby');
-  }
-  // Keep an Audiobookshelf book's media on the device (#6256); needs a native
-  // filesystem, so the caller enables it on Tauri only.
-  if (opts?.absOffline && isAbsOfflineCapable(book)) {
-    ids.push(book.absDownloadedAt ? 'offlineRemove' : 'offlineDownload');
-  }
+  // LocalSend needs the file on this device.
+  if (opts?.localSend && book.filePath) ids.push('sendNearby');
   ids.push('delete');
   return ids;
 };

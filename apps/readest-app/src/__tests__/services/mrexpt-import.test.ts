@@ -1,7 +1,6 @@
 import { afterEach, describe, test, expect, vi } from 'vitest';
 import type { BookNote } from '@/types/book';
 import { mergeImportedBookNotes } from '@/services/annotation/providers/mrexpt';
-import { mergeNotes } from '@/services/sync/file/merge';
 
 const makeNote = (overrides: Partial<BookNote> = {}): BookNote => ({
   id: 'mrexpt-1',
@@ -98,19 +97,5 @@ describe('mergeImportedBookNotes stamps the import time', () => {
     expect(second.added).toBe(0);
     expect(second.updated).toBe(0);
     expect(second.merged[0]!.updatedAt).toBe(50_000);
-  });
-
-  test('an imported note survives a remote deletion made before the import', () => {
-    vi.useFakeTimers({ now: 50_000 });
-    const tombstone = makeNote({ updatedAt: 1000, deletedAt: 20_000 });
-    const added = mergeImportedBookNotes([], [makeNote()]).merged;
-    expect(mergeNotes(added, [tombstone])[0]!.deletedAt).toBeFalsy();
-  });
-
-  test('a note restored by import survives the remote deletion it undoes', () => {
-    vi.useFakeTimers({ now: 50_000 });
-    const tombstone = makeNote({ updatedAt: 1000, deletedAt: 20_000 });
-    const restored = mergeImportedBookNotes([tombstone], [makeNote()]).merged;
-    expect(mergeNotes(restored, [tombstone])[0]!.deletedAt).toBeFalsy();
   });
 });

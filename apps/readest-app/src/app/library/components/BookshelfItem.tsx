@@ -89,16 +89,9 @@ interface BookshelfItemProps {
   skeuomorphicCovers?: boolean;
   isSelectMode: boolean;
   itemSelected: boolean;
-  transferProgress: number | null;
-  setLoading: React.Dispatch<React.SetStateAction<boolean>>;
   toggleSelection: (hash: string) => void;
   handleGroupBooks: () => void;
-  handleBookDownload: (
-    book: Book,
-    options?: { redownload?: boolean; queued?: boolean },
-  ) => Promise<boolean>;
-  handleBookUpload: (book: Book, syncBooks?: boolean) => Promise<boolean>;
-  handleBookDelete: (book: Book, syncBooks?: boolean) => Promise<boolean>;
+  handleBookDelete: (book: Book) => Promise<boolean>;
   handleSetSelectMode: (selectMode: boolean) => void;
   handleShowDetailsBook: (book: Book) => void;
   handleLibraryNavigation: (targetGroup: string) => void;
@@ -114,12 +107,8 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
   skeuomorphicCovers,
   isSelectMode,
   itemSelected,
-  transferProgress,
-  setLoading,
   toggleSelection,
   handleGroupBooks,
-  handleBookUpload,
-  handleBookDownload,
   handleSetSelectMode,
   handleShowDetailsBook,
   handleLibraryNavigation,
@@ -130,7 +119,7 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
   const _ = useTranslation();
   const { appService } = useEnv();
   const { settings } = useSettingsStore();
-  const { openBook } = useOpenBook({ setLoading, handleBookDownload });
+  const { openBook } = useOpenBook();
 
   const showBookDetailsModal = useCallback(async (book: Book) => {
     handleShowDetailsBook(book);
@@ -229,39 +218,6 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
           openExternalUrl(getGoodreadsSearchUrl(getBookGoodreadsQuery(book)));
         },
       },
-      download: {
-        text: _('Download Book'),
-        action: async () => {
-          handleBookDownload(book, { queued: true });
-        },
-      },
-      upload: {
-        text: _('Upload Book'),
-        action: async () => {
-          handleBookUpload(book);
-        },
-      },
-      share: {
-        text: _('Share Book'),
-        action: async () => {
-          // Bookshelf.tsx hosts the dialog; we dispatch and let it route
-          // unauthenticated users into the login flow first.
-          eventDispatcher.dispatch('show-share-dialog', { book });
-        },
-      },
-      offlineDownload: {
-        text: _('Download for Offline'),
-        action: async () => {
-          // The library page owns the premium gate (useAbsOfflineDownload).
-          eventDispatcher.dispatch('abs-offline-download', { book });
-        },
-      },
-      offlineRemove: {
-        text: _('Remove Offline Download'),
-        action: async () => {
-          eventDispatcher.dispatch('abs-offline-remove', { book });
-        },
-      },
       sendNearby: {
         text: _('Send to Nearby Device'),
         action: async () => {
@@ -278,7 +234,6 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
     };
     return getBookContextMenuItemIds(book, {
       localSend: isTauriAppPlatform() && isLocalSendEnabled(),
-      absOffline: isTauriAppPlatform(),
     }).map((id) => itemOptions[id]);
   };
 
@@ -488,9 +443,6 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
               skeuomorphicCovers={skeuomorphicCovers}
               isSelectMode={isSelectMode}
               bookSelected={itemSelected}
-              transferProgress={transferProgress}
-              handleBookUpload={handleBookUpload}
-              handleBookDownload={handleBookDownload}
               showBookDetailsModal={showBookDetailsModal}
               showTimeRemaining={showTimeRemaining}
               seriesIndex={seriesIndex}

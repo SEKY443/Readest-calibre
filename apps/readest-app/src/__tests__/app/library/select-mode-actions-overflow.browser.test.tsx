@@ -21,13 +21,11 @@ const renderActions = () =>
       safeAreaBottom={0}
       sendEnabled
       sendNearbyEnabled
-      canDownload
       onOpen={noop}
       onGroup={noop}
       onTag={noop}
       onDetails={noop}
       onStatus={noop}
-      onDownload={noop}
       onSend={noop}
       onSendNearby={noop}
       onDelete={noop}

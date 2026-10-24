@@ -47,7 +47,10 @@ vi.mock('@/services/environment', async (orig) => {
   const actual = await orig<typeof import('@/services/environment')>();
   return { ...actual, isTauriAppPlatform: () => true };
 });
-vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: {} }) }));
+const isBookAvailableMock = vi.fn(async () => true);
+vi.mock('@/context/EnvContext', () => ({
+  useEnv: () => ({ appService: { isBookAvailable: isBookAvailableMock } }),
+}));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (k: string) => k }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: routerPushMock }) }));
 vi.mock('@/utils/nav', () => ({
@@ -97,6 +100,20 @@ describe('useOpenLaunchLinks — audiobook deep link', () => {
   afterEach(() => {
     cleanup();
     window.history.replaceState({}, '', '/');
+  });
+
+  it('does not open a book whose file is gone', async () => {
+    window.history.replaceState({}, '', '/reader?ids=other');
+    isBookAvailableMock.mockResolvedValueOnce(false);
+    const { switched, stop } = collectSwitch();
+
+    renderHook(() => useOpenLaunchLinks());
+    await eventDispatcher.dispatch('app-incoming-url', { urls: [urlFor('epubBook')] });
+    await Promise.resolve();
+    stop();
+
+    expect(switched).not.toHaveBeenCalled();
+    expect(navigateToReaderMock).not.toHaveBeenCalled();
   });
 
   it('routes a plain-book deep link into the already-mounted reader as before', async () => {

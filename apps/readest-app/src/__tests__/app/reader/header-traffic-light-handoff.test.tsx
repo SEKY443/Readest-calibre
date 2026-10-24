@@ -84,7 +84,6 @@ vi.mock('@/app/reader/components/BookmarkToggler', () => ({ default: () => null 
 vi.mock('@/app/reader/components/NotebookToggler', () => ({ default: () => null }));
 vi.mock('@/app/reader/components/TranslationToggler', () => ({ default: () => null }));
 vi.mock('@/app/reader/components/ViewMenu', () => ({ default: () => null }));
-vi.mock('@/app/reader/components/SyncInfoDialog', () => ({ default: () => null }));
 vi.mock('@/components/WindowButtons', () => ({ default: () => null }));
 vi.mock('@/components/Dropdown', () => ({ default: () => null }));
 vi.mock('@/components/ModalPortal', () => ({ default: () => null }));

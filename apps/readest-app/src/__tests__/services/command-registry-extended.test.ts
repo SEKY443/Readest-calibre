@@ -175,11 +175,9 @@ describe('buildCommandRegistry', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('should include AI panel items in non-production', () => {
+  it('should have no AI panel items', () => {
     const items = buildCommandRegistry(createMockOptions());
-    const aiItems = items.filter((i) => i.panel === 'AI');
-    // In test environment (not production), AI items should be included
-    expect(aiItems.length).toBeGreaterThan(0);
+    expect(items.some((i) => i.id.startsWith('settings.ai.'))).toBe(false);
   });
 
   it('should give each settings item keywords and section', () => {
