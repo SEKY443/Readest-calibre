@@ -39,7 +39,7 @@ import {
 } from '@/services/pack/packService';
 import { parseOpenWithFiles } from '@/helpers/openWith';
 import { getInitializedAppService, isTauriAppPlatform } from '@/services/environment';
-import { isCalibreDriveSupported } from '@/services/calibre/calibreDriveConnect';
+import { isCalibreSupported } from '@/services/calibre/calibreDriveConnect';
 import { impactFeedback } from '@tauri-apps/plugin-haptics';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 
@@ -1736,9 +1736,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           isSelectMode={isSelectMode}
           isSelectAll={isSelectAll}
           onImportBooksFromFiles={handleImportBooksFromFiles}
-          onImportFromCalibreDrive={
-            isCalibreDriveSupported() ? () => router.push('/calibre-drive') : undefined
-          }
+          onImportFromCalibre={isCalibreSupported() ? () => router.push('/calibre') : undefined}
           onToggleSelectMode={() => handleSetSelectMode(!isSelectMode)}
           onSelectAll={handleSelectAll}
           onDeselectAll={handleDeselectAll}
@@ -1879,9 +1877,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           anchor={importMenuAnchor}
           onClose={() => setImportMenuAnchor(null)}
           onImportBooksFromFiles={handleImportBooksFromFiles}
-          onImportFromCalibreDrive={
-            isCalibreDriveSupported() ? () => router.push('/calibre-drive') : undefined
-          }
+          onImportFromCalibre={isCalibreSupported() ? () => router.push('/calibre') : undefined}
         />
       )}
       <NowPlayingBar isSelectMode={isSelectMode} />

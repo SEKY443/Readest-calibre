@@ -30,7 +30,7 @@ import {
 import { getHorizontalInsetStyle } from '@/utils/insets';
 import { uniqueId } from '@/utils/misc';
 import { md5 } from '@/utils/md5';
-import CalibreDriveForm from '@/components/settings/integrations/CalibreDriveForm';
+import CalibreForm from '@/components/settings/integrations/CalibreForm';
 import { PublicationView } from '../opds/components/PublicationView';
 
 const PAGE_SIZE = 60;
@@ -38,7 +38,7 @@ const COVER_PREFIX = 'calibre-cover:';
 
 type Status = 'loading' | 'ready' | 'error';
 
-export default function CalibreDrivePage() {
+export default function CalibrePage() {
   const _ = useTranslation();
   const router = useRouter();
   const { appService } = useEnv();
@@ -46,7 +46,7 @@ export default function CalibreDrivePage() {
   const { libraryLoaded } = useLibrary();
   const { safeAreaInsets, isIPhoneDuo } = useThemeStore();
   const { settings } = useSettingsStore();
-  const { libraryFolderId, dbFileId, libraryName } = settings.calibreDrive ?? {};
+  const { libraryFolderId, dbFileId, libraryName } = settings.calibre ?? {};
 
   const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState('');
@@ -279,7 +279,7 @@ export default function CalibreDrivePage() {
             <p className='text-base-content/70 text-sm'>
               {_('Connect Google Drive and choose your Calibre library.')}
             </p>
-            <CalibreDriveForm />
+            <CalibreForm />
           </div>
         ) : status === 'loading' ? (
           <div className='flex h-full items-center justify-center'>

@@ -279,7 +279,7 @@ export interface GoogleDriveSettings {
  * {@link GoogleDriveSettings}: it uses its own sign-in (read-only Drive scope)
  * and never syncs. The OAuth token lives in the OS keychain.
  */
-export interface CalibreDriveSettings {
+export interface CalibreSettings {
   /** Connected account's email (or display name), shown in the settings UI. */
   accountLabel?: string;
   /** Drive id and display name of the folder that holds `metadata.db`. */
@@ -605,7 +605,7 @@ export interface SystemSettings {
   readestCloud?: ReadestCloudSettings;
   webdav: WebDAVSettings;
   googleDrive: GoogleDriveSettings;
-  calibreDrive: CalibreDriveSettings;
+  calibre: CalibreSettings;
   s3: S3Settings;
   onedrive: OneDriveSettings;
   icloud: ICloudSettings;

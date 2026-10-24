@@ -82,7 +82,7 @@ export const BACKUP_SETTINGS_BLACKLIST = [
   'icloud.providerSelectedAt',
   'readestCloud.disabledAt',
   // Its OAuth token lives in this device's keychain and is not in a backup.
-  'calibreDrive',
+  'calibre',
   // Transient runtime state — book keys may not exist post-restore; screen
   // brightness is live device state.
   'lastOpenBooks',

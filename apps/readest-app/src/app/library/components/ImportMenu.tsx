@@ -9,15 +9,15 @@ export interface ImportMenuProps {
   menuClassName?: string;
   setIsDropdownOpen?: (open: boolean) => void;
   onImportBooksFromFiles: () => void;
-  /** Absent where Calibre on Google Drive is unavailable (web). */
-  onImportFromCalibreDrive?: () => void;
+  /** Absent where Calibre library is unavailable (web). */
+  onImportFromCalibre?: () => void;
 }
 
 const ImportMenu: React.FC<ImportMenuProps> = ({
   menuClassName,
   setIsDropdownOpen,
   onImportBooksFromFiles,
-  onImportFromCalibreDrive,
+  onImportFromCalibre,
 }) => {
   const _ = useTranslation();
 
@@ -26,8 +26,8 @@ const ImportMenu: React.FC<ImportMenuProps> = ({
     setIsDropdownOpen?.(false);
   };
 
-  const handleImportFromCalibreDrive = () => {
-    onImportFromCalibreDrive?.();
+  const handleImportFromCalibre = () => {
+    onImportFromCalibre?.();
     setIsDropdownOpen?.(false);
   };
 
@@ -44,11 +44,11 @@ const ImportMenu: React.FC<ImportMenuProps> = ({
         Icon={<IoFileTray className='h-5 w-5' />}
         onClick={handleImportFromFiles}
       />
-      {onImportFromCalibreDrive && (
+      {onImportFromCalibre && (
         <MenuItem
-          label={_('From Calibre (Google Drive)')}
+          label={_('From Calibre')}
           Icon={<LuBookMarked className='h-5 w-5' />}
-          onClick={handleImportFromCalibreDrive}
+          onClick={handleImportFromCalibre}
         />
       )}
     </Menu>

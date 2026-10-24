@@ -4,7 +4,7 @@ import { PiBooks } from 'react-icons/pi';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useAppRouter } from '@/hooks/useAppRouter';
-import { isCalibreDriveSupported } from '@/services/calibre/calibreDriveConnect';
+import { isCalibreSupported } from '@/services/calibre/calibreDriveConnect';
 import LibraryImportButton from './LibraryImportButton';
 
 interface LibraryEmptyStateProps {
@@ -31,13 +31,13 @@ const LibraryEmptyState: React.FC<LibraryEmptyStateProps> = ({ onImport }) => {
         </p>
         <div className='flex w-full max-w-xs flex-col gap-3'>
           <LibraryImportButton onImport={onImport} primary />
-          {isCalibreDriveSupported() && (
+          {isCalibreSupported() && (
             <button
               type='button'
               className='btn btn-ghost eink-bordered h-11 min-h-11 rounded-lg'
-              onClick={() => router.push('/calibre-drive')}
+              onClick={() => router.push('/calibre')}
             >
-              {_('From Calibre (Google Drive)')}
+              {_('From Calibre')}
             </button>
           )}
         </div>

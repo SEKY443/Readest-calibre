@@ -54,11 +54,11 @@ vi.mock('@/app/library/components/ImportMenu', () => ({ default: () => null }));
 vi.mock('@/app/library/components/LibrarySearchOptionsMenu', () => ({ default: () => null }));
 vi.mock('@/app/library/components/ViewMenu', () => ({ default: () => null }));
 
-const renderHeader = (isSelectMode: boolean, onImportFromCalibreDrive?: () => void) =>
+const renderHeader = (isSelectMode: boolean, onImportFromCalibre?: () => void) =>
   render(
     <LibraryHeader
       isSelectMode={isSelectMode}
-      onImportFromCalibreDrive={onImportFromCalibreDrive}
+      onImportFromCalibre={onImportFromCalibre}
       isSelectAll={false}
       onImportBooksFromFiles={vi.fn()}
       onToggleSelectMode={vi.fn()}

@@ -28,7 +28,7 @@ interface LibraryHeaderProps {
   isSelectMode: boolean;
   isSelectAll: boolean;
   onImportBooksFromFiles: () => void;
-  onImportFromCalibreDrive?: () => void;
+  onImportFromCalibre?: () => void;
   onToggleSelectMode: () => void;
   onSelectAll: () => void;
   onDeselectAll: () => void;
@@ -44,7 +44,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
   isSelectMode,
   isSelectAll,
   onImportBooksFromFiles,
-  onImportFromCalibreDrive,
+  onImportFromCalibre,
   onToggleSelectMode,
   onSelectAll,
   onDeselectAll,
@@ -204,15 +204,15 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                 >
                   <ImportMenu
                     onImportBooksFromFiles={onImportBooksFromFiles}
-                    onImportFromCalibreDrive={onImportFromCalibreDrive}
+                    onImportFromCalibre={onImportFromCalibre}
                   />
                 </Dropdown>
-                {onImportFromCalibreDrive && (
+                {onImportFromCalibre && (
                   <button
                     type='button'
-                    onClick={onImportFromCalibreDrive}
+                    onClick={onImportFromCalibre}
                     aria-label={_('Calibre')}
-                    title={_('Calibre on Google Drive')}
+                    title={_('Calibre library')}
                     className='h-6'
                   >
                     <LuBookMarked role='none' className='text-base-content/60 h-5 w-5' />

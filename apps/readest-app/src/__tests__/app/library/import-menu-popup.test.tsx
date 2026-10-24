@@ -42,17 +42,17 @@ describe('ImportMenuPopup', () => {
     renderPopup();
 
     expect(screen.getByRole('menuitem', { name: 'From Local File' })).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: 'From Calibre (Google Drive)' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'From Calibre' })).toBeNull();
     expect(screen.getAllByRole('menuitem')).toHaveLength(1);
   });
 
-  it('adds Calibre on Google Drive when its callback is available', () => {
-    const onImportFromCalibreDrive = vi.fn();
-    const { onClose } = renderPopup({ onImportFromCalibreDrive });
+  it('adds Calibre library when its callback is available', () => {
+    const onImportFromCalibre = vi.fn();
+    const { onClose } = renderPopup({ onImportFromCalibre });
 
     expect(screen.getAllByRole('menuitem')).toHaveLength(2);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'From Calibre (Google Drive)' }));
-    expect(onImportFromCalibreDrive).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'From Calibre' }));
+    expect(onImportFromCalibre).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

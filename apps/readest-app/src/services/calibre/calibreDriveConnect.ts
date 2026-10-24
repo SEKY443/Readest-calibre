@@ -24,7 +24,7 @@ export const CALIBRE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readon
 export const CALIBRE_DRIVE_TOKEN_KEY = 'calibre_gdrive_token_set';
 
 /** False off-Tauri: the refresh token needs the OS keychain, and web has none. */
-export const isCalibreDriveSupported = (): boolean => isTauriAppPlatform();
+export const isCalibreSupported = (): boolean => isTauriAppPlatform();
 
 const persistence = () => createKeychainTokenPersistence(CALIBRE_DRIVE_TOKEN_KEY, 'Calibre Drive');
 
@@ -32,7 +32,7 @@ export const runCalibreDriveConnect = async (): Promise<ConnectGoogleDriveResult
   const clientId = getGoogleClientId();
   if (!clientId) throw new Error('Google Drive is not configured in this build');
   const store = await persistence();
-  if (!store) throw new Error('Calibre on Google Drive requires secure storage');
+  if (!store) throw new Error('Calibre library requires secure storage');
   return connectGoogleDrive({
     clientId,
     fetchFn: resolveFetch(),

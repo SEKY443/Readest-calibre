@@ -12,9 +12,9 @@ vi.mock('@/hooks/useAppRouter', () => ({
   useAppRouter: () => routerStub,
 }));
 
-const isCalibreDriveSupportedMock = vi.fn();
+const isCalibreSupportedMock = vi.fn();
 vi.mock('@/services/calibre/calibreDriveConnect', () => ({
-  isCalibreDriveSupported: () => isCalibreDriveSupportedMock(),
+  isCalibreSupported: () => isCalibreSupportedMock(),
 }));
 
 const useEnvMock = vi.fn();
@@ -25,14 +25,14 @@ vi.mock('@/context/EnvContext', () => ({
 afterEach(() => {
   cleanup();
   routerStub.push.mockReset();
-  isCalibreDriveSupportedMock.mockReset();
+  isCalibreSupportedMock.mockReset();
   useEnvMock.mockReset();
 });
 
 describe('LibraryEmptyState', () => {
   it('renders the title, desktop description and the import button', () => {
     useEnvMock.mockReturnValue({ appService: { isMobile: false } });
-    isCalibreDriveSupportedMock.mockReturnValue(false);
+    isCalibreSupportedMock.mockReturnValue(false);
     render(<LibraryEmptyState onImport={vi.fn()} />);
 
     expect(screen.getByRole('heading', { name: 'Start your library' })).toBeTruthy();
@@ -42,7 +42,7 @@ describe('LibraryEmptyState', () => {
 
   it('renders mobile description (no drag-drop language) when appService.isMobile', () => {
     useEnvMock.mockReturnValue({ appService: { isMobile: true } });
-    isCalibreDriveSupportedMock.mockReturnValue(false);
+    isCalibreSupportedMock.mockReturnValue(false);
     render(<LibraryEmptyState onImport={vi.fn()} />);
 
     expect(screen.getByText(/pick a book from your device/i)).toBeTruthy();
@@ -51,7 +51,7 @@ describe('LibraryEmptyState', () => {
 
   it('offers no sign-in prompt', () => {
     useEnvMock.mockReturnValue({ appService: { isMobile: false } });
-    isCalibreDriveSupportedMock.mockReturnValue(false);
+    isCalibreSupportedMock.mockReturnValue(false);
     render(<LibraryEmptyState onImport={vi.fn()} />);
 
     expect(screen.queryByRole('button', { name: /sign in/i })).toBeNull();
@@ -59,7 +59,7 @@ describe('LibraryEmptyState', () => {
 
   it('calls onImport when the Import Books button is clicked', () => {
     useEnvMock.mockReturnValue({ appService: { isMobile: false } });
-    isCalibreDriveSupportedMock.mockReturnValue(false);
+    isCalibreSupportedMock.mockReturnValue(false);
     const handleImport = vi.fn();
     render(<LibraryEmptyState onImport={handleImport} />);
 
@@ -68,13 +68,13 @@ describe('LibraryEmptyState', () => {
     expect(handleImport).toHaveBeenCalledTimes(1);
   });
 
-  it('opens Calibre on Google Drive straight from the empty library', () => {
+  it('opens Calibre library straight from the empty library', () => {
     useEnvMock.mockReturnValue({ appService: { isMobile: false } });
-    isCalibreDriveSupportedMock.mockReturnValue(true);
+    isCalibreSupportedMock.mockReturnValue(true);
     render(<LibraryEmptyState onImport={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'From Calibre (Google Drive)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'From Calibre' }));
 
-    expect(routerStub.push).toHaveBeenCalledWith('/calibre-drive');
+    expect(routerStub.push).toHaveBeenCalledWith('/calibre');
   });
 });

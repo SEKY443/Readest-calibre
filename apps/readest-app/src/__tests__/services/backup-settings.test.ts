@@ -243,7 +243,7 @@ describe('sanitizeSettingsForBackup - blacklist', () => {
   });
 
   it('blacklists the Calibre Drive connection, whose token is device-local', () => {
-    expect(BACKUP_SETTINGS_BLACKLIST).toContain('calibreDrive');
+    expect(BACKUP_SETTINGS_BLACKLIST).toContain('calibre');
   });
 });
 

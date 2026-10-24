@@ -30,13 +30,13 @@ const primaryButtonClass = clsx(
 
 /**
  * Connect Google Drive (read-only) and pick the folder that holds a Calibre
- * library's `metadata.db`. The library itself opens at `/calibre-drive`.
+ * library's `metadata.db`. The library itself opens at `/calibre`.
  */
-const CalibreDriveForm: React.FC = () => {
+const CalibreForm: React.FC = () => {
   const _ = useTranslation();
   const router = useAppRouter();
   const { envConfig } = useEnv();
-  const stored = useSettingsStore((s) => s.settings.calibreDrive);
+  const stored = useSettingsStore((s) => s.settings.calibre);
   const isConnected = !!stored?.accountLabel;
   const hasLibrary = !!stored?.libraryFolderId;
 
@@ -54,7 +54,7 @@ const CalibreDriveForm: React.FC = () => {
         const found = (await client?.findLibraries()) ?? [];
         if (!cancelled) setLibraries(found);
       } catch (e) {
-        console.warn('[calibre-drive] library search failed', e);
+        console.warn('[calibre] library search failed', e);
         if (!cancelled) setLibraries([]);
         eventDispatcher.dispatch('toast', { type: 'error', message: _('Failed to load') });
       }
@@ -69,12 +69,12 @@ const CalibreDriveForm: React.FC = () => {
     setIsConnecting(true);
     try {
       const { accountLabel } = await runCalibreDriveConnect();
-      await saveSysSettings(envConfig, 'calibreDrive', {
+      await saveSysSettings(envConfig, 'calibre', {
         accountLabel: accountLabel ?? _('Connected'),
       });
       eventDispatcher.dispatch('toast', { type: 'info', message: _('Connected') });
     } catch (e) {
-      console.warn('[calibre-drive] connect failed', e);
+      console.warn('[calibre] connect failed', e);
       eventDispatcher.dispatch('toast', { type: 'error', message: _('Failed to connect') });
     } finally {
       setIsConnecting(false);
@@ -83,14 +83,14 @@ const CalibreDriveForm: React.FC = () => {
 
   const handleDisconnect = async () => {
     await runCalibreDriveDisconnect();
-    await saveSysSettings(envConfig, 'calibreDrive', {});
+    await saveSysSettings(envConfig, 'calibre', {});
     setLibraries(null);
     setIsChanging(false);
     eventDispatcher.dispatch('toast', { type: 'info', message: _('Disconnected') });
   };
 
   const handlePick = async (library: CalibreLibraryFolder) => {
-    await saveSysSettings(envConfig, 'calibreDrive', {
+    await saveSysSettings(envConfig, 'calibre', {
       accountLabel: stored?.accountLabel,
       libraryFolderId: library.folderId,
       libraryName: library.name,
@@ -156,7 +156,7 @@ const CalibreDriveForm: React.FC = () => {
           <NavigationRow
             title={_('Open library')}
             status={stored?.libraryName}
-            onClick={() => router.push('/calibre-drive')}
+            onClick={() => router.push('/calibre')}
           />
           <NavigationRow
             title={_('Change library')}
@@ -179,4 +179,4 @@ const CalibreDriveForm: React.FC = () => {
   );
 };
 
-export default CalibreDriveForm;
+export default CalibreForm;
