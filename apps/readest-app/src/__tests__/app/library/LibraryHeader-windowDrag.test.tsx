@@ -50,17 +50,14 @@ vi.mock('@tauri-apps/api/window', () => ({
 }));
 
 vi.mock('@/app/library/components/SettingsMenu', () => ({ default: () => null }));
-vi.mock('@/app/library/components/ImportMenu', () => ({ default: () => null }));
 vi.mock('@/app/library/components/LibrarySearchOptionsMenu', () => ({ default: () => null }));
 vi.mock('@/app/library/components/ViewMenu', () => ({ default: () => null }));
 
-const renderHeader = (isSelectMode: boolean, onImportFromCalibre?: () => void) =>
+const renderHeader = (isSelectMode: boolean) =>
   render(
     <LibraryHeader
       isSelectMode={isSelectMode}
-      onImportFromCalibre={onImportFromCalibre}
       isSelectAll={false}
-      onImportBooksFromFiles={vi.fn()}
       onToggleSelectMode={vi.fn()}
       onSelectAll={vi.fn()}
       onDeselectAll={vi.fn()}
@@ -106,7 +103,6 @@ describe('LibraryHeader window drag (#6917)', () => {
       <LibraryHeader
         isSelectMode
         isSelectAll={false}
-        onImportBooksFromFiles={vi.fn()}
         onToggleSelectMode={vi.fn()}
         onSelectAll={vi.fn()}
         onDeselectAll={vi.fn()}
@@ -124,18 +120,12 @@ describe('LibraryHeader window drag (#6917)', () => {
   });
 });
 
-describe('LibraryHeader Calibre shortcut', () => {
+describe('LibraryHeader search bar', () => {
   afterEach(() => cleanup());
 
-  it('puts Calibre on the home page header and opens it on tap', () => {
-    const open = vi.fn();
-    const { getByRole } = renderHeader(false, open);
-    fireEvent.click(getByRole('button', { name: 'Calibre' }));
-    expect(open).toHaveBeenCalledTimes(1);
-  });
-
-  it('has no Calibre shortcut where Calibre is unavailable', () => {
+  it('has no import or Calibre buttons inside the search bar', () => {
     const { queryByRole } = renderHeader(false);
+    expect(queryByRole('button', { name: 'Import Books' })).toBeNull();
     expect(queryByRole('button', { name: 'Calibre' })).toBeNull();
   });
 });
