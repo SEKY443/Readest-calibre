@@ -45,8 +45,6 @@ import { eventDispatcher } from '@/utils/event';
 import { getLocalBookFilename } from '@/utils/book';
 import { MIMETYPES, EXTS } from '@/libs/document';
 import { makeSafeFilename } from '@/utils/misc';
-import { isTauriAppPlatform } from '@/services/environment';
-import { isLocalSendEnabled } from '@/services/localsend/devicePrefs';
 import { splitLibraryOpenIds } from '@/utils/audiobook';
 
 import { useSpatialNavigation } from '../hooks/useSpatialNavigation';
@@ -615,26 +613,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     }
   };
 
-  const sendSelectedNearby = () => {
-    const ids = expandBookshelfSelection(getSelectedBooks(), sortedBookshelfItems);
-    const books = ids
-      .map((id) => filteredBooks.find((book) => book.hash === id))
-      .filter((book): book is Book => !!book);
-    if (books.length === 0) return;
-    setShowSelectModeActions(false);
-    handleSetSelectMode(false);
-
-    // Several books from one group travel as a .rbooks pack so the receiver
-    // restores the group; a single book is sent as itself.
-    const collectionName = books.length > 1 ? getCommonGroupName(books) : undefined;
-
-    eventDispatcher.dispatch('localsend-send-books', {
-      books,
-      asPack: !!collectionName,
-      collectionName,
-    });
-  };
-
   const handlePackSelectedBooks = async () => {
     if (!appService) return;
     const ids = expandBookshelfSelection(getSelectedBooks(), sortedBookshelfItems);
@@ -968,8 +946,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
             !!appService &&
             (appService.isIOSApp || appService.isAndroidApp || appService.isMacOSApp)
           }
-          sendNearbyEnabled={isTauriAppPlatform() && isLocalSendEnabled()}
-          onSendNearby={sendSelectedNearby}
           onOpen={openSelectedBooks}
           onGroup={groupSelectedBooks}
           onTag={tagSelectedBooks}

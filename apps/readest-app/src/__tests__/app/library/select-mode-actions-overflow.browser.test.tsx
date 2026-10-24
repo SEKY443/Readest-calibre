@@ -20,14 +20,12 @@ const renderActions = () =>
       selectedBooks={['0123456789abcdef0123456789abcdef']}
       safeAreaBottom={0}
       sendEnabled
-      sendNearbyEnabled
       onOpen={noop}
       onGroup={noop}
       onTag={noop}
       onDetails={noop}
       onStatus={noop}
       onSend={noop}
-      onSendNearby={noop}
       onDelete={noop}
       onCancel={noop}
     />,

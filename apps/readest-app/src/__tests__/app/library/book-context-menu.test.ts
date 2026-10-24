@@ -29,20 +29,15 @@ describe('getBookContextMenuItemIds', () => {
   });
 
   it('never offers cloud transfer, sharing or offline download actions', () => {
-    const ids = getBookContextMenuItemIds(createBook({ downloadedAt: 1, uploadedAt: 1 }), {
-      localSend: true,
-    });
+    const ids = getBookContextMenuItemIds(createBook({ downloadedAt: 1, uploadedAt: 1 }));
     for (const removed of ['download', 'upload', 'share', 'offlineDownload', 'offlineRemove']) {
       expect(ids).not.toContain(removed);
     }
   });
 
-  it('offers sendNearby for a book with a file only when LocalSend is enabled', () => {
-    const local = createBook({ filePath: '/books/a.epub' });
-    expect(getBookContextMenuItemIds(local, { localSend: true })).toContain('sendNearby');
-    expect(getBookContextMenuItemIds(local)).not.toContain('sendNearby');
-    const fileless = createBook({});
-    expect(getBookContextMenuItemIds(fileless, { localSend: true })).not.toContain('sendNearby');
+  it('has no Send to Nearby Device action', () => {
+    const ids = getBookContextMenuItemIds(createBook({ filePath: '/books/a.epub' }));
+    expect(ids).not.toContain('sendNearby');
   });
 
   it('shows markUnread + markAbandoned + clearStatus for a finished book', () => {
@@ -91,8 +86,8 @@ describe('getBookContextMenuItemIds', () => {
 
   it('produces the same order on repeated calls and never duplicates an item (issue #4389)', () => {
     const book = createBook({ downloadedAt: 1, filePath: '/a.epub', readingStatus: 'finished' });
-    const first = getBookContextMenuItemIds(book, { localSend: true });
-    const second = getBookContextMenuItemIds(book, { localSend: true });
+    const first = getBookContextMenuItemIds(book);
+    const second = getBookContextMenuItemIds(book);
     expect(second).toEqual(first);
     expect(new Set(first).size).toBe(first.length);
   });

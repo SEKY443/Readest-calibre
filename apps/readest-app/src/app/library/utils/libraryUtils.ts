@@ -1044,7 +1044,6 @@ export type BookContextMenuItemId =
   | 'showDetails'
   | 'showInFinder'
   | 'searchGoodreads'
-  | 'sendNearby'
   | 'delete';
 
 /**
@@ -1156,10 +1155,7 @@ export const pickFresherMetadata = (
  * races on the Tauri IPC boundary, so the items land in a non-deterministic
  * order and the menu appears to shuffle on every open (issue #4389).
  */
-export const getBookContextMenuItemIds = (
-  book: Book,
-  opts?: { localSend?: boolean },
-): BookContextMenuItemId[] => {
+export const getBookContextMenuItemIds = (book: Book): BookContextMenuItemId[] => {
   const ids: BookContextMenuItemId[] = ['select', 'group'];
   ids.push(book.readingStatus === 'finished' ? 'markUnread' : 'markFinished');
   if (book.readingStatus !== 'abandoned') ids.push('markAbandoned');
@@ -1172,8 +1168,6 @@ export const getBookContextMenuItemIds = (
     ids.push('clearStatus');
   }
   ids.push('showDetails', 'showInFinder', 'searchGoodreads');
-  // LocalSend needs the file on this device.
-  if (opts?.localSend && book.filePath) ids.push('sendNearby');
   ids.push('delete');
   return ids;
 };

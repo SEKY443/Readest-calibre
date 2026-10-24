@@ -20,8 +20,6 @@ import {
   getBookContextMenuItemIds,
   type BookContextMenuItemId,
 } from '@/app/library/utils/libraryUtils';
-import { isTauriAppPlatform } from '@/services/environment';
-import { isLocalSendEnabled } from '@/services/localsend/devicePrefs';
 import BookItem from './BookItem';
 import GroupItem from './GroupItem';
 import BookContextMenuPopup, { type BookContextMenuItem } from './BookContextMenuPopup';
@@ -218,13 +216,6 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
           openExternalUrl(getGoodreadsSearchUrl(getBookGoodreadsQuery(book)));
         },
       },
-      sendNearby: {
-        text: _('Send to Nearby Device'),
-        action: async () => {
-          // LocalSendManager hosts the device picker and resolves the file.
-          eventDispatcher.dispatch('localsend-send-books', { books: [book] });
-        },
-      },
       delete: {
         text: _('Delete'),
         action: async () => {
@@ -232,9 +223,7 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
         },
       },
     };
-    return getBookContextMenuItemIds(book, {
-      localSend: isTauriAppPlatform() && isLocalSendEnabled(),
-    }).map((id) => itemOptions[id]);
+    return getBookContextMenuItemIds(book).map((id) => itemOptions[id]);
   };
 
   const buildGroupMenuItems = (group: BooksGroup): BookContextMenuItem[] => {
