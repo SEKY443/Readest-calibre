@@ -318,6 +318,18 @@ describe('getLayoutStyles branches (via getStyles)', () => {
     expect(css).toContain('margin-bottom: unset');
   });
 
+  it('puts emphasis dots on the right and underlines on the left in vertical text', () => {
+    const css = getStyles(makeViewSettings({ vertical: true }), theme);
+    expect(css).toContain('text-emphasis-position: over right');
+    expect(css).toContain('text-underline-position: left');
+  });
+
+  it('leaves emphasis and underline positions alone in horizontal text', () => {
+    const css = getStyles(makeViewSettings({ vertical: false }), theme);
+    expect(css).not.toContain('text-emphasis-position');
+    expect(css).not.toContain('text-underline-position');
+  });
+
   it('sets paragraph margins horizontally (margin-top/bottom) when vertical is false', () => {
     const vs = makeViewSettings({ vertical: false, paragraphMargin: 0.8 });
     const css = getStyles(vs, theme);

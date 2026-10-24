@@ -496,6 +496,15 @@ const getPageLayoutStyles = (
     --margin-bottom: ${marginBottom}px;
     --margin-left: ${marginLeft}px;
   }
+  ${
+    vertical
+      ? `/* Vertical Chinese: emphasis dots go on the right, proper-noun and wavy book-title lines on the left. */
+  html {
+    text-emphasis-position: over right;
+    text-underline-position: left;
+  }`
+      : ''
+  }
   html, body {
     ${writingMode === 'auto' ? '' : `writing-mode: ${writingMode} !important;`}
     max-height: unset;
