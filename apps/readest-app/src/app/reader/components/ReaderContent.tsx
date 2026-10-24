@@ -49,7 +49,6 @@ import SideBar from './sidebar/SideBar';
 import Notebook from './notebook/Notebook';
 import BooksGrid from './BooksGrid';
 import SettingsDialog from '@/components/settings/SettingsDialog';
-import AudiobookPairingDialog from './audiobook/AudiobookPairingDialog';
 import ModalPortal from '@/components/ModalPortal';
 import NotebookTransitionAlert from './notebook/NotebookTransitionAlert';
 
@@ -72,7 +71,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   const { initViewState, getViewState, clearViewState } = useReaderStore();
   const { isSettingsDialogOpen, settingsDialogBookKey } = useSettingsStore();
   const [showDetailsBook, setShowDetailsBook] = useState<Book | null>(null);
-  const [audiobookBookKey, setAudiobookBookKey] = useState<string | null>(null);
   const isInitiating = useRef(false);
   const [loading, setLoading] = useState(false);
   const [errorLoading, setErrorLoading] = useState(false);
@@ -144,17 +142,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const handleManageAudiobook = (event: CustomEvent) => {
-      const detail = event.detail as { bookKey?: string } | undefined;
-      if (detail?.bookKey) setAudiobookBookKey(detail.bookKey);
-    };
-    eventDispatcher.on('manage-audiobook', handleManageAudiobook);
-    return () => {
-      eventDispatcher.off('manage-audiobook', handleManageAudiobook);
-    };
   }, []);
 
   useEffect(() => {
@@ -403,13 +390,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
         onGoToLibrary={handleCloseBooksToLibrary}
       />
       {isSettingsDialogOpen && <SettingsDialog bookKey={settingsDialogBookKey} />}
-      {audiobookBookKey && getBookData(audiobookBookKey)?.bookDoc && (
-        <AudiobookPairingDialog
-          bookKey={audiobookBookKey}
-          bookDoc={getBookData(audiobookBookKey)!.bookDoc!}
-          onClose={() => setAudiobookBookKey(null)}
-        />
-      )}
       <Notebook />
       {showDetailsBook && (
         <BookDetailModal
