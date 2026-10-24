@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { MdLanguage, MdMenuBook, MdRssFeed } from 'react-icons/md';
-import { LuLibrary } from 'react-icons/lu';
+import { LuBookMarked, LuLibrary } from 'react-icons/lu';
 import { IoFileTray } from 'react-icons/io5';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -14,6 +14,7 @@ export interface ImportMenuProps {
   onImportBooksFromDirectory?: () => void;
   onImportFromWebBrowser?: () => void;
   onImportBookFromNovelUrl?: () => void;
+  onImportFromCalibreDrive?: () => void;
   onOpenCatalogManager: () => void;
   onOpenFeeds: () => void;
 }
@@ -25,6 +26,7 @@ const ImportMenu: React.FC<ImportMenuProps> = ({
   onImportBooksFromDirectory,
   onImportFromWebBrowser,
   onImportBookFromNovelUrl,
+  onImportFromCalibreDrive,
   onOpenCatalogManager,
   onOpenFeeds,
 }) => {
@@ -48,6 +50,11 @@ const ImportMenu: React.FC<ImportMenuProps> = ({
 
   const handleImportFromNovelUrl = () => {
     onImportBookFromNovelUrl?.();
+    setIsDropdownOpen?.(false);
+  };
+
+  const handleImportFromCalibreDrive = () => {
+    onImportFromCalibreDrive?.();
     setIsDropdownOpen?.(false);
   };
 
@@ -94,6 +101,13 @@ const ImportMenu: React.FC<ImportMenuProps> = ({
           label={_('From Web Novel')}
           Icon={<MdMenuBook className='h-5 w-5' />}
           onClick={handleImportFromNovelUrl}
+        />
+      )}
+      {onImportFromCalibreDrive && (
+        <MenuItem
+          label={_('From Calibre (Google Drive)')}
+          Icon={<LuBookMarked className='h-5 w-5' />}
+          onClick={handleImportFromCalibreDrive}
         />
       )}
       <MenuItem

@@ -19,6 +19,7 @@ import {
   RiMicrosoftLine,
   RiAppleLine,
   RiHeadphoneLine,
+  RiBook2Line,
 } from 'react-icons/ri';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { useEnv } from '@/context/EnvContext';
@@ -40,6 +41,7 @@ import {
   isLocalSendEnabled,
   setLocalSendEnabled,
 } from '@/services/localsend/devicePrefs';
+import { isCalibreDriveSupported } from '@/services/calibre/calibreDriveConnect';
 import { getGoogleWebClientId } from '@/services/sync/providers/gdrive/buildGoogleDriveProvider';
 import { getMicrosoftClientId } from '@/services/sync/providers/onedrive/buildOneDriveProvider';
 import { isICloudSupportedPlatform } from '@/services/sync/providers/icloud/buildICloudProvider';
@@ -57,6 +59,7 @@ import SendToReadestForm from './integrations/SendToReadestForm';
 import LocalSendForm from './integrations/LocalSendForm';
 import WebDAVForm from './integrations/WebDAVForm';
 import GoogleDriveForm from './integrations/GoogleDriveForm';
+import CalibreDriveForm from './integrations/CalibreDriveForm';
 import OneDriveForm from './integrations/OneDriveForm';
 import ICloudForm from './integrations/ICloudForm';
 import S3Form from './integrations/S3Form';
@@ -93,6 +96,7 @@ type SubPage =
   | 'pagebound'
   | 'notion'
   | 'opds'
+  | 'calibredrive'
   | 'audiobookshelf'
   | 'send'
   | 'localsend'
@@ -491,6 +495,20 @@ const IntegrationsPanel: React.FC = () => {
         <CatalogManager inSubPage />
       </div>
     );
+  if (subPage === 'calibredrive')
+    return (
+      <div className='my-4 w-full'>
+        <SubPageHeader
+          parentLabel={_('Integrations')}
+          currentLabel={_('Calibre on Google Drive')}
+          description={_(
+            'Browse a Calibre library stored in your Google Drive and download books.',
+          )}
+          onBack={() => setSubPage(null)}
+        />
+        <CalibreDriveForm />
+      </div>
+    );
   if (subPage === 'audiobookshelf')
     return (
       <div className='my-4 w-full'>
@@ -849,6 +867,17 @@ const IntegrationsPanel: React.FC = () => {
               status={opdsStatus}
               onClick={() => setSubPage('opds')}
             />
+            {isCalibreDriveSupported() && (
+              <IntegrationRow
+                icon={RiBook2Line}
+                title={_('Calibre on Google Drive')}
+                status={
+                  settings.calibreDrive?.libraryName ??
+                  (settings.calibreDrive?.accountLabel ? _('Choose a library') : _('Not connected'))
+                }
+                onClick={() => setSubPage('calibredrive')}
+              />
+            )}
             <IntegrationRow
               icon={RiHeadphoneLine}
               title={_('Audiobookshelf')}

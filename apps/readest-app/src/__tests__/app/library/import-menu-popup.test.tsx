@@ -64,6 +64,18 @@ describe('ImportMenuPopup', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('lists Calibre on Google Drive only when its callback is available', () => {
+    const { unmount } = renderPopup();
+    expect(screen.queryByRole('menuitem', { name: 'From Calibre (Google Drive)' })).toBeNull();
+    unmount();
+
+    const onImportFromCalibreDrive = vi.fn();
+    const { onClose } = renderPopup({ onImportFromCalibreDrive });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'From Calibre (Google Drive)' }));
+    expect(onImportFromCalibreDrive).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('uses the OPDS label when curated online catalogs are unavailable', () => {
     useEnvMock.mockReturnValue({ appService: { isOnlineCatalogsAccessible: false } });
     renderPopup();
