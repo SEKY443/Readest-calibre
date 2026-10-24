@@ -124,18 +124,12 @@ describe('LibraryHeader window drag (#6917)', () => {
   });
 });
 
-describe('LibraryHeader Calibre shortcut', () => {
+describe('LibraryHeader search bar', () => {
   afterEach(() => cleanup());
 
-  it('puts Calibre on the home page header and opens it on tap', () => {
-    const open = vi.fn();
-    const { getByRole } = renderHeader(false, open);
-    fireEvent.click(getByRole('button', { name: 'Calibre' }));
-    expect(open).toHaveBeenCalledTimes(1);
-  });
-
-  it('has no Calibre shortcut where Calibre is unavailable', () => {
-    const { queryByRole } = renderHeader(false);
+  it('keeps the Import Books plus but has no separate Calibre button', () => {
+    const { getByRole, queryByRole } = renderHeader(false, vi.fn());
+    expect(getByRole('button', { name: 'Import Books' })).toBeTruthy();
     expect(queryByRole('button', { name: 'Calibre' })).toBeNull();
   });
 });

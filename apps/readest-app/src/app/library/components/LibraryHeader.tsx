@@ -3,7 +3,6 @@ import React, { useRef } from 'react';
 import { FaChevronDown, FaSearch } from 'react-icons/fa';
 import { MdManageSearch } from 'react-icons/md';
 import { PiPlus } from 'react-icons/pi';
-import { LuBookMarked } from 'react-icons/lu';
 import { PiSelectionAll, PiSelectionAllFill } from 'react-icons/pi';
 import { PiDotsThreeCircle } from 'react-icons/pi';
 import { MdOutlineMenu } from 'react-icons/md';
@@ -207,17 +206,6 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                     onImportFromCalibre={onImportFromCalibre}
                   />
                 </Dropdown>
-                {onImportFromCalibre && (
-                  <button
-                    type='button'
-                    onClick={onImportFromCalibre}
-                    aria-label={_('Calibre')}
-                    title={_('Calibre library')}
-                    className='h-6'
-                  >
-                    <LuBookMarked role='none' className='text-base-content/60 h-5 w-5' />
-                  </button>
-                )}
                 {isMobile ? null : (
                   <button
                     onClick={onToggleSelectMode}
