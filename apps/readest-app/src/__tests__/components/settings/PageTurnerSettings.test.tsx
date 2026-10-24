@@ -4,6 +4,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { HardwarePageTurnerSettings } from '@/types/settings';
 
 const h = vi.hoisted(() => ({
+  isMobileApp: false,
+  acquireVolumeKeyInterception: vi.fn(),
+  releaseVolumeKeyInterception: vi.fn(),
   settings: {
     globalViewSettings: { volumeKeysToFlip: false },
     hardwarePageTurner: {
@@ -20,7 +23,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@/context/EnvContext', () => ({
-  useEnv: () => ({ envConfig: {}, appService: { isMobileApp: false } }),
+  useEnv: () => ({ envConfig: {}, appService: { isMobileApp: h.isMobileApp } }),
 }));
 
 vi.mock('@/hooks/useTranslation', () => ({
@@ -38,8 +41,8 @@ vi.mock('@/store/readerStore', () => ({
 vi.mock('@/store/deviceStore', () => ({
   useDeviceControlStore: () => ({
     setKeyLearnMode: vi.fn(),
-    acquireVolumeKeyInterception: vi.fn(),
-    releaseVolumeKeyInterception: vi.fn(),
+    acquireVolumeKeyInterception: h.acquireVolumeKeyInterception,
+    releaseVolumeKeyInterception: h.releaseVolumeKeyInterception,
   }),
 }));
 
@@ -63,6 +66,8 @@ import PageTurnerSettings from '@/components/settings/PageTurnerSettings';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.isMobileApp = false;
+  h.settings.globalViewSettings.volumeKeysToFlip = false;
 });
 
 afterEach(() => {
@@ -116,5 +121,21 @@ describe('PageTurnerSettings key recorder', () => {
         }),
       }),
     );
+  });
+});
+
+// The reader owns the volume-key interception. Interception is reference counted,
+// so a panel that acquired it on every open, and never let go, left the keys
+// swallowed after Read Aloud started and the reader let go (volume keys stopped
+// changing the volume).
+describe('PageTurnerSettings volume-key interception', () => {
+  test('does not take the volume keys when the panel opens', () => {
+    h.isMobileApp = true;
+    h.settings.globalViewSettings.volumeKeysToFlip = true;
+
+    render(<PageTurnerSettings bookKey='book-1' />);
+
+    expect(h.acquireVolumeKeyInterception).not.toHaveBeenCalled();
+    expect(h.releaseVolumeKeyInterception).not.toHaveBeenCalled();
   });
 });

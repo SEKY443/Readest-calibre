@@ -302,6 +302,7 @@ export const usePagination = (
   const [ttsActive, setTtsActive] = useState(false);
   const ttsActiveRef = useRef(false);
   const disableFlipWhileTts = !!getViewSettings(bookKey)?.ttsDisableVolumeKeyFlip;
+  const volumeKeysToFlip = !!getViewSettings(bookKey)?.volumeKeysToFlip;
 
   const handlePageFlip = async (
     msg: MessageEvent | CustomEvent | React.MouseEvent<HTMLDivElement, MouseEvent>,
@@ -642,8 +643,7 @@ export const usePagination = (
   useEffect(() => {
     if (!appService?.isMobileApp) return;
 
-    const viewSettings = getViewSettings(bookKey);
-    if (!viewSettings?.volumeKeysToFlip || ttsPlaying) return;
+    if (!volumeKeysToFlip || ttsPlaying) return;
     if (disableFlipWhileTts && ttsActive) return;
 
     acquireVolumeKeyInterception();
@@ -651,7 +651,7 @@ export const usePagination = (
       releaseVolumeKeyInterception();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ttsPlaying, ttsActive, disableFlipWhileTts]);
+  }, [ttsPlaying, ttsActive, disableFlipWhileTts, volumeKeysToFlip]);
 
   // Hardware page turner: native-key + DOM-key listeners and native
   // media-key interception, re-evaluated whenever the setting changes.

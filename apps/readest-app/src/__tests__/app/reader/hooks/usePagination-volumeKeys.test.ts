@@ -234,3 +234,21 @@ describe('usePagination volume keys while Read Aloud is active, with the disable
     expect(useDeviceControlStore.getState().volumeKeysIntercepted).toBe(true);
   });
 });
+
+describe('usePagination volume-key interception follows the setting while mounted', () => {
+  test('takes the volume keys when the setting is turned on, and gives them back when off', () => {
+    h.viewSettings = { volumeKeysToFlip: false };
+    const { rerender } = setup();
+    expect(useDeviceControlStore.getState().volumeKeysIntercepted).toBe(false);
+
+    h.viewSettings = { volumeKeysToFlip: true };
+    rerender();
+    expect(useDeviceControlStore.getState().volumeKeysIntercepted).toBe(true);
+    expect(useDeviceControlStore.getState().volumeKeysInterceptionCount).toBe(1);
+
+    h.viewSettings = { volumeKeysToFlip: false };
+    rerender();
+    expect(useDeviceControlStore.getState().volumeKeysIntercepted).toBe(false);
+    expect(useDeviceControlStore.getState().volumeKeysInterceptionCount).toBe(0);
+  });
+});
