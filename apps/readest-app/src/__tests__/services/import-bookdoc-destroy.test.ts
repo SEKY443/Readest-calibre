@@ -242,6 +242,27 @@ describe('importBook BookDoc lifecycle', () => {
     expect(bookDoc.destroy).toHaveBeenCalledTimes(1);
   });
 
+  it('writes the cover of a book that has none on disk', async () => {
+    const bookDoc = setupMockBookDoc();
+    bookDoc.getCover.mockResolvedValue(
+      new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }),
+    );
+    const fs = service.getFs();
+    fs.exists.mockImplementation(async (path: string) => !path.endsWith('cover.png'));
+    fs.openFile.mockResolvedValue(new File(['epub content'], 'test.epub'));
+    const book: Book = {
+      hash: 'hash-abc',
+      format: 'EPUB',
+      title: 'Test Book',
+      author: 'Test Author',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+
+    expect(await refreshBookMetadata(service.getFs() as never, book)).toBe(true);
+    expect(fs.writeFile).toHaveBeenCalledWith('hash-abc/cover.png', 'Books', expect.anything());
+  });
+
   it('fills in the page count of a book imported before it was recorded (#6662)', async () => {
     const bookDoc = setupMockBookDoc();
     Object.assign(bookDoc, { sections: [{ size: 1 }, { size: 1 }, { size: 1 }] });

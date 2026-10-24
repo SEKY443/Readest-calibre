@@ -1259,6 +1259,16 @@ export async function refreshBookMetadata(fs: FileSystem, book: Book): Promise<b
     // Books imported before #6662 have no import-time page count; fill it in.
     book.pageCount = getBookDocPageCount(bookDoc, book.format);
 
+    // Books imported before their cover could be extracted have no cover.png.
+    if (!(await fs.exists(getCoverFilename(book), 'Books'))) {
+      let cover = await bookDoc.getCover();
+      if (cover?.type === 'image/svg+xml') cover = await svg2png(cover);
+      if (cover) {
+        await fs.writeFile(getCoverFilename(book), 'Books', await cover.arrayBuffer());
+        book.coverHash = await computeCoverHash(fs, book);
+      }
+    }
+
     // Update series info from metadata
     if (book.metadata?.belongsTo?.series) {
       const belongsTo = book.metadata.belongsTo.series;
