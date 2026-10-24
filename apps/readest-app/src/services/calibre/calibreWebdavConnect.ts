@@ -37,8 +37,9 @@ export const connectCalibreWebDAV = async (
 ): Promise<CalibreSettings> => {
   const serverUrl = values.serverUrl.trim().replace(/\/+$/, '');
   const username = values.username.trim();
-  const folder = values.libraryPath.trim().replace(/^\/+|\/+$/g, '');
-  if (!serverUrl || !username || !values.password || !folder) {
+  const rawPath = values.libraryPath.trim();
+  const folder = rawPath.replace(/^\/+|\/+$/g, '');
+  if (!serverUrl || !username || !values.password || !rawPath) {
     throw new Error('Server URL, username, password and library path are required');
   }
   if (!/^https?:\/\//i.test(serverUrl))
@@ -61,6 +62,6 @@ export const connectCalibreWebDAV = async (
     webdavUrl: serverUrl,
     webdavUsername: username,
     libraryPath,
-    libraryName: folder.split('/').pop(),
+    libraryName: folder ? folder.split('/').pop() : new URL(serverUrl).hostname,
   };
 };

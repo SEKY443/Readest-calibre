@@ -75,6 +75,15 @@ describe('connectCalibreWebDAV', () => {
     expect(createProvider).not.toHaveBeenCalled();
   });
 
+  it('accepts the server root as the library folder', async () => {
+    const settings = await connectCalibreWebDAV(
+      { ...values, libraryPath: ' / ' },
+      { createProvider: () => providerWithDb(true), setPassword: vi.fn(), appService },
+    );
+    expect(settings.libraryPath).toBe('/');
+    expect(settings.libraryName).toBe('dav.example.com');
+  });
+
   it('refuses a server URL that is not http(s)', async () => {
     await expect(
       connectCalibreWebDAV(
