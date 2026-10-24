@@ -46,6 +46,19 @@ describe('connectGoogleDrive', () => {
     expect(res.accountLabel).toBe('a@b.com');
   });
 
+  test('runs OAuth with a caller-supplied scope instead of drive.file', async () => {
+    const runOAuth = vi.fn(async () => tokens);
+    const scope = 'https://www.googleapis.com/auth/drive.readonly';
+    await connectGoogleDrive({
+      clientId: 'cid',
+      fetchFn: vi.fn(async () => new Response('', { status: 404 })) as unknown as FetchFn,
+      persistence: makePersistence(),
+      runOAuth,
+      scope,
+    });
+    expect(runOAuth).toHaveBeenCalledWith(buildGoogleOAuthConfig('cid', scope), expect.anything());
+  });
+
   test('does NOT report connected when the token cannot be persisted', async () => {
     const persistence = makePersistence();
     persistence.save.mockRejectedValueOnce(new FileSyncError('keychain denied', 'AUTH_FAILED'));

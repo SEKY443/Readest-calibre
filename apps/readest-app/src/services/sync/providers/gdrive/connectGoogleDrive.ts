@@ -23,6 +23,8 @@ export interface ConnectGoogleDriveDeps {
   persistence: TokenPersistence;
   /** Platform OAuth runner (desktop deep-link / Android Custom Tab / iOS Safari). */
   runOAuth: (config: OAuthClientConfig, fetchFn: FetchFn) => Promise<TokenSet>;
+  /** OAuth scope to request; defaults to {@link DRIVE_FILE_SCOPE}. */
+  scope?: string;
 }
 
 export interface ConnectGoogleDriveResult {
@@ -43,7 +45,7 @@ export const connectGoogleDrive = async (
   deps: ConnectGoogleDriveDeps,
 ): Promise<ConnectGoogleDriveResult> => {
   const tokens = await deps.runOAuth(
-    buildGoogleOAuthConfig(deps.clientId, DRIVE_FILE_SCOPE),
+    buildGoogleOAuthConfig(deps.clientId, deps.scope ?? DRIVE_FILE_SCOPE),
     deps.fetchFn,
   );
   // Fail-loud: if the keychain rejects the token, surface it so the UI does not

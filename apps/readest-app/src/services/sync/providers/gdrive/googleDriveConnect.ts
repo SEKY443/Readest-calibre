@@ -33,7 +33,7 @@ const resolveFetch = (): FetchFn =>
  * `ASWebAuthenticationSession`; desktop (macOS/Windows/Linux) uses the system
  * browser + deep-link.
  */
-const resolveOAuthRunner = (): ((
+export const resolveOAuthRunner = (): ((
   config: OAuthClientConfig,
   fetchFn: FetchFn,
 ) => Promise<TokenSet>) => {

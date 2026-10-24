@@ -49,7 +49,7 @@ export const getGoogleWebClientId = (): string | undefined =>
   process.env['NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID'] || OFFICIAL_GOOGLE_WEB_CLIENT_ID;
 
 /** Native `fetch` bypasses the WebView CSP for the googleapis.com hosts. */
-const resolveFetch = (): FetchFn =>
+export const resolveFetch = (): FetchFn =>
   (isTauriAppPlatform() ? tauriFetch : globalThis.fetch) as unknown as FetchFn;
 
 export const buildGoogleDriveProvider = async (): Promise<FileSyncProvider | null> => {
