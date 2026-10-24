@@ -27,9 +27,12 @@ Usage (needs `fonttools` and `brotli`):
 """
 
 import copy
+import math
 import sys
 
 from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.basePen import decomposeQuadraticSegment
+from fontTools.pens.recordingPen import RecordingPen
 from fontTools.pens.reverseContourPen import ReverseContourPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
@@ -103,10 +106,10 @@ RIGHT_SCALE, RIGHT_X, RIGHT_Y = 0.85, 0.66, 0.64
 FEATURES = ('vert', 'vrt2')
 # White brackets. The font's own 〖〗〘〙｟｠ are clean geometric shapes from another
 # font; these are redrawn from its hand-drawn brackets instead.
-# 〖〗: the solid 【】 with a hole; the hole is nudged toward the flat side so the
-# curved side keeps a wall. (source, hole offset in em)
-WALL = 0.07  # em, wall thickness of the hollow brackets
-HOLLOW = {0x3016: (0x3010, -0.035), 0x3017: (0x3011, 0.035)}
+# 〖〗: the solid 【】 with a hole whose wall is as thick as the font's other bracket
+# strokes, all the way round.
+WALL = 0.06  # em
+HOLLOW = {0x3016: 0x3010, 0x3017: 0x3011}  # white bracket -> the solid one it is cut from
 # 〘〙｟｠: two copies of 〔〕（）. (source, offsets of the two copies in em)
 GAP = 0.08  # em, distance between the two strokes
 DOUBLE = {
@@ -221,17 +224,69 @@ def set_cmap(font, cp, name):
             table.cmap[cp] = name
 
 
-def hollow_glyph(font, name, source, shift):
-    """Glyph `name`: the outline of `source` with a hole cut out, nudged by `shift` em."""
-    upm = font['head'].unitsPerEm
+def outline(font, name, steps=6):
+    """Contours of glyph `name` as lists of (x, y) points, curves flattened."""
+    pen = RecordingPen()
+    font.getGlyphSet()[name].draw(pen)
+    contours, current = [], []
+    for op, args in pen.value:
+        if op == 'moveTo':
+            current = [args[0]]
+        elif op == 'lineTo':
+            current.append(args[0])
+        elif op == 'qCurveTo':
+            start = current[-1]
+            for control, end in decomposeQuadraticSegment(args):
+                for k in range(1, steps + 1):
+                    t = k / steps
+                    current.append(
+                        tuple(
+                            (1 - t) ** 2 * a + 2 * (1 - t) * t * c + t**2 * e
+                            for a, c, e in zip(start, control, end)
+                        )
+                    )
+                start = end
+        elif op in ('closePath', 'endPath'):
+            contours.append(current[:-1] if current[-1] == current[0] else current)
+            current = []
+    return contours
+
+
+def inset(points, distance):
+    """`points` moved `distance` toward the inside of the closed polygon."""
+    n = len(points)
+    area = sum(
+        points[i][0] * points[(i + 1) % n][1] - points[(i + 1) % n][0] * points[i][1]
+        for i in range(n)
+    )
+    side = 1 if area > 0 else -1  # inward is left of the walking direction when counter-clockwise
+    moved = []
+    for i in range(n):
+        normals = []
+        for a, b in ((points[i - 1], points[i]), (points[i], points[(i + 1) % n])):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            length = math.hypot(dx, dy) or 1
+            normals.append((-dy / length * side, dx / length * side))
+        nx, ny = normals[0][0] + normals[1][0], normals[0][1] + normals[1][1]
+        length = math.hypot(nx, ny) or 1
+        # Longer step on corners keeps the wall the same thickness there.
+        scale = distance / max(length / 2, 0.5)
+        moved.append((points[i][0] + nx / length * scale, points[i][1] + ny / length * scale))
+    return moved
+
+
+def hollow_glyph(font, name, source):
+    """Glyph `name`: the outline of `source` with a hole of even wall thickness."""
+    wall = WALL * font['head'].unitsPerEm
     glyph_set = font.getGlyphSet()
-    x0, y0, x1, y1 = ink(font, source)
-    wall = WALL * upm
-    sx, sy = (x1 - x0 - 2 * wall) / (x1 - x0), (y1 - y0 - 2 * wall) / (y1 - y0)
     pen = TTGlyphPen(glyph_set)
     glyph_set[source].draw(pen)
-    inner = (sx, 0, 0, sy, (x0 + x1) / 2 * (1 - sx) + shift * upm, (y0 + y1) / 2 * (1 - sy))
-    glyph_set[source].draw(TransformPen(ReverseContourPen(pen), inner))
+    for contour in outline(font, source):
+        hole = inset(contour, wall)[::-1]  # opposite direction cuts the hole
+        pen.moveTo(hole[0])
+        for point in hole[1:]:
+            pen.lineTo(point)
+        pen.closePath()
     store(font, name, pen.glyph(), font['hmtx'][source][0])
 
 
@@ -258,8 +313,8 @@ def build(source, out):
     cmap = dict(font.getBestCmap())
     mapping = {}
 
-    for cp, (src, shift) in HOLLOW.items():
-        hollow_glyph(font, cmap[cp], cmap[src], shift)
+    for cp, src in HOLLOW.items():
+        hollow_glyph(font, cmap[cp], cmap[src])
     for cp, (src, offsets) in DOUBLE.items():
         double_glyph(font, cmap[cp], cmap[src], offsets)
 
