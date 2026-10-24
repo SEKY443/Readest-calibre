@@ -8,7 +8,6 @@ beforeEach(() => {
     notebookWidth: '',
     isNotebookVisible: false,
     isNotebookPinned: false,
-    notebookActiveTab: 'notes',
     notebookNewAnnotation: null,
     notebookNewHighlightIds: [],
     notebookEditAnnotation: null,
@@ -88,24 +87,6 @@ describe('notebookStore', () => {
 
     test('defaults to empty string', () => {
       expect(useNotebookStore.getState().getNotebookWidth()).toBe('');
-    });
-  });
-
-  // ── Active tab ─────────────────────────────────────────────────
-  describe('setNotebookActiveTab', () => {
-    test('sets active tab to ai', () => {
-      useNotebookStore.getState().setNotebookActiveTab('ai');
-      expect(useNotebookStore.getState().notebookActiveTab).toBe('ai');
-    });
-
-    test('sets active tab to notes', () => {
-      useNotebookStore.getState().setNotebookActiveTab('ai');
-      useNotebookStore.getState().setNotebookActiveTab('notes');
-      expect(useNotebookStore.getState().notebookActiveTab).toBe('notes');
-    });
-
-    test('defaults to notes', () => {
-      expect(useNotebookStore.getState().notebookActiveTab).toBe('notes');
     });
   });
 
@@ -229,7 +210,6 @@ describe('notebookStore', () => {
       expect(state.notebookWidth).toBe('');
       expect(state.isNotebookVisible).toBe(false);
       expect(state.isNotebookPinned).toBe(false);
-      expect(state.notebookActiveTab).toBe('notes');
       expect(state.notebookNewAnnotation).toBeNull();
       expect(state.notebookNewHighlightIds).toEqual([]);
       expect(state.notebookEditAnnotation).toBeNull();

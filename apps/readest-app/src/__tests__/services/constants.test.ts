@@ -286,7 +286,6 @@ describe('services/constants', () => {
     it('has nested settings objects', () => {
       expect(DEFAULT_SYSTEM_SETTINGS.kosync).toBeDefined();
       expect(DEFAULT_SYSTEM_SETTINGS.readwise).toBeDefined();
-      expect(DEFAULT_SYSTEM_SETTINGS.aiSettings).toBeDefined();
     });
 
     it('has sync timestamps', () => {
@@ -372,7 +371,6 @@ describe('services/constants', () => {
       expect(typeof DEFAULT_READSETTINGS.isSideBarPinned).toBe('boolean');
       expect(typeof DEFAULT_READSETTINGS.notebookWidth).toBe('string');
       expect(typeof DEFAULT_READSETTINGS.isNotebookPinned).toBe('boolean');
-      expect(typeof DEFAULT_READSETTINGS.notebookActiveTab).toBe('string');
     });
 
     it('has translation settings', () => {

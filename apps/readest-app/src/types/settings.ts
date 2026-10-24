@@ -9,8 +9,6 @@ import { WebSource } from './webSource';
 import { ABSServer } from './audiobookshelf';
 import type { CustomTranslator, TranslationPrompt } from './translation';
 import type { CustomTTSService } from './customTTS';
-import type { AISettings } from '@/services/ai/types';
-import type { NotebookTab } from '@/store/notebookStore';
 import type { DictionarySettings, ImportedDictionary } from '@/services/dictionaries/types';
 
 export type ThemeType = 'light' | 'dark' | 'auto';
@@ -62,7 +60,6 @@ export interface ReadSettings {
   isSideBarPinned: boolean;
   notebookWidth: string;
   isNotebookPinned: boolean;
-  notebookActiveTab: NotebookTab;
   translationProvider: string;
   translateTargetLang: string;
   /**
@@ -615,7 +612,6 @@ export interface SystemSettings {
   onedrive: OneDriveSettings;
   icloud: ICloudSettings;
 
-  aiSettings: AISettings;
   /**
    * Per-device id used as the deviceId portion of every HLC this device
    * mints. Lazy-generated on first sync init via uuidv4 (mirrors

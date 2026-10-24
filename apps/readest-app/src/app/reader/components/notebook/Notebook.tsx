@@ -6,7 +6,6 @@ import { useBookDataStore } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useNotebookStore } from '@/store/notebookStore';
-import { useAIChatStore } from '@/store/aiChatStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useThemeStore } from '@/store/themeStore';
 import { useEnv } from '@/context/EnvContext';
@@ -24,10 +23,8 @@ import {
   flushNotebookDocument,
   useNotebookDocumentCoordinator,
 } from '../../hooks/useNotebookDocumentCoordinator';
-import AIAssistant from './AIAssistant';
 import NotebookHeader from './Header';
 import NotebookEditor from './NotebookEditor';
-import NotebookTabNavigation from './NotebookTabNavigation';
 
 const MIN_NOTEBOOK_WIDTH = 0.15;
 const MAX_NOTEBOOK_WIDTH = 0.45;
@@ -44,17 +41,14 @@ const Notebook: React.FC = () => {
     notebookWidth,
     isNotebookVisible,
     isNotebookPinned,
-    notebookActiveTab,
     getNotebookWidth,
     setNotebookWidth,
     setNotebookVisible,
     setNotebookPin,
     toggleNotebookPin,
-    setNotebookActiveTab,
   } = useNotebookStore();
   const { getBookData, getConfig, setConfig, updateBooknotes, saveConfig } = useBookDataStore();
   const { getViewSettings } = useReaderStore();
-  const { activeConversationId } = useAIChatStore();
 
   useNotebookDocumentCoordinator(sideBarBookKey);
 
@@ -97,9 +91,6 @@ const Notebook: React.FC = () => {
     setNotebookWidth(settings.globalReadSettings.notebookWidth);
     setNotebookPin(settings.globalReadSettings.isNotebookPinned);
     setNotebookVisible(settings.globalReadSettings.isNotebookPinned);
-    if (settings.globalReadSettings.notebookActiveTab) {
-      setNotebookActiveTab(settings.globalReadSettings.notebookActiveTab);
-    }
     // The settings store only hydrates the Notebook store when this panel mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -123,14 +114,6 @@ const Notebook: React.FC = () => {
     saveSysSettings(envConfig, 'globalReadSettings', {
       ...globalReadSettings,
       isNotebookPinned: !isNotebookPinned,
-    });
-  };
-
-  const handleTabChange = (tab: 'notes' | 'ai') => {
-    setNotebookActiveTab(tab);
-    saveSysSettings(envConfig, 'globalReadSettings', {
-      ...settings.globalReadSettings,
-      notebookActiveTab: tab,
     });
   };
 
@@ -263,24 +246,12 @@ const Notebook: React.FC = () => {
             handleTogglePin={handleTogglePin}
           />
         </div>
-        {notebookActiveTab === 'ai' ? (
-          <div className='flex min-h-0 flex-1 flex-col'>
-            <AIAssistant key={activeConversationId ?? 'new'} bookKey={sideBarBookKey} />
-          </div>
-        ) : (
-          <NotebookEditor
-            bookKey={sideBarBookKey}
-            handleOpenAnnotations={handleOpenAnnotations}
-            excerpts={excerptNotes}
-            onDeleteExcerpt={handleDeleteExcerpt}
-          />
-        )}
-        <div
-          className='shrink-0'
-          style={{ paddingBottom: `${(safeAreaInsets?.bottom || 0) / 2}px` }}
-        >
-          <NotebookTabNavigation activeTab={notebookActiveTab} onTabChange={handleTabChange} />
-        </div>
+        <NotebookEditor
+          bookKey={sideBarBookKey}
+          handleOpenAnnotations={handleOpenAnnotations}
+          excerpts={excerptNotes}
+          onDeleteExcerpt={handleDeleteExcerpt}
+        />
       </div>
     </>
   ) : null;
