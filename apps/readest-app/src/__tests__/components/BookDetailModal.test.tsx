@@ -49,8 +49,6 @@ vi.mock('@/helpers/settings', () => ({ saveSysSettings: vi.fn() }));
 
 vi.mock('@/services/environment', () => ({ isWebAppPlatform: () => false }));
 
-vi.mock('@/libs/metadata', () => ({ searchMetadata: vi.fn(async () => []) }));
-
 // Render the cover with the same src-resolution as the real <BookCover> so we
 // can assert which cover the view actually shows.
 vi.mock('@/components/BookCover', () => ({
@@ -90,7 +88,6 @@ vi.mock('@/components/DeleteConfirmAlert', () => ({
     </div>
   ),
 }));
-vi.mock('@/components/metadata/SourceSelector', () => ({ __esModule: true, default: () => null }));
 vi.mock('@/components/Spinner', () => ({ __esModule: true, default: () => null }));
 
 afterEach(() => cleanup());
