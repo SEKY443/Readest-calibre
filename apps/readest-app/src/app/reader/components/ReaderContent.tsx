@@ -44,6 +44,7 @@ import {
 import { writeTextToClipboard } from '@/utils/clipboard';
 
 import useBooksManager from '../hooks/useBooksManager';
+import { useBookUILanguage } from '@/hooks/useBookUILanguage';
 import useBookShortcuts from '../hooks/useBookShortcuts';
 import Spinner from '@/components/Spinner';
 import SideBar from './sidebar/SideBar';
@@ -78,6 +79,7 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   const { sideBarBookKey, setSideBarBookKey } = useSidebarStore();
   const { saveSettings } = useSettingsStore();
   const { getConfig, setConfig, getBookData, saveConfig } = useBookDataStore();
+  useBookUILanguage(useBookDataStore((s) => s.booksData[bookKeys[0] ?? '']?.book));
   const { getView, setBookKeys, getViewSettings } = useReaderStore();
   const { initViewState, getViewState, clearViewState } = useReaderStore();
   const { isSettingsDialogOpen, settingsDialogBookKey } = useSettingsStore();

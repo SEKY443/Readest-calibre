@@ -1,3 +1,4 @@
+import type { Book } from '@/types/book';
 import { LocaleWithTextInfo } from '@/types/misc';
 import { franc } from 'franc-min';
 import { iso6392 } from 'iso-639-2';
@@ -186,4 +187,25 @@ export const getLanguageInfo = (lang: string) => {
     console.warn(e);
     return {};
   }
+};
+
+/**
+ * The UI language that matches a book: English for English books, Simplified
+ * or Traditional Chinese for Chinese books. Other languages return undefined so
+ * the caller keeps whatever language is already showing.
+ */
+export const uiLanguageForBook = (
+  book: Pick<Book, 'primaryLanguage' | 'metadata'> | null | undefined,
+): 'en' | 'zh-CN' | 'zh-TW' | undefined => {
+  const raw = book?.metadata?.language;
+  const tag = (Array.isArray(raw) ? raw[0] : raw) || book?.primaryLanguage;
+  const lang = tag?.toLowerCase();
+  if (!lang) return undefined;
+  if (lang === 'en' || lang.startsWith('en-') || lang === 'eng') return 'en';
+  if (lang === 'chi' || lang === 'zho' || lang.startsWith('zh')) {
+    return normalizeToFullLang(lang === 'chi' || lang === 'zho' ? 'zh' : lang) === 'zh-Hant'
+      ? 'zh-TW'
+      : 'zh-CN';
+  }
+  return undefined;
 };
