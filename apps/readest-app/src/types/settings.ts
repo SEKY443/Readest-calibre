@@ -275,18 +275,23 @@ export interface GoogleDriveSettings {
 }
 
 /**
- * Calibre library browsed read-only from Google Drive. Separate from
- * {@link GoogleDriveSettings}: it uses its own sign-in (read-only Drive scope)
- * and never syncs. The OAuth token lives in the OS keychain.
+ * The Calibre library the app browses (read-only). It is read from Google Drive
+ * (its own read-only sign-in; the OAuth token lives in the OS keychain) or from
+ * a WebDAV server (the password lives in the keychain). It never syncs.
  */
 export interface CalibreSettings {
-  /** Connected account's email (or display name), shown in the settings UI. */
-  accountLabel?: string;
-  /** Drive id and display name of the folder that holds `metadata.db`. */
-  libraryFolderId?: string;
+  /** Where the library lives; Google Drive when absent. */
+  kind?: 'gdrive' | 'webdav';
   libraryName?: string;
-  /** Drive id of `metadata.db`. */
+  /** Google Drive: connected account's email (or display name). */
+  accountLabel?: string;
+  /** Google Drive: id of the folder that holds `metadata.db`, and of the file itself. */
+  libraryFolderId?: string;
   dbFileId?: string;
+  /** WebDAV: server, user and the library folder (the one with `metadata.db`). */
+  webdavUrl?: string;
+  webdavUsername?: string;
+  libraryPath?: string;
 }
 
 /**

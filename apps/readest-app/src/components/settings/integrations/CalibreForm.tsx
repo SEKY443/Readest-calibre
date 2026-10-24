@@ -6,13 +6,17 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { saveSysSettings } from '@/helpers/settings';
 import { eventDispatcher } from '@/utils/event';
+import { clearSecureItem } from '@/utils/bridge';
 import {
   buildCalibreDriveClient,
   runCalibreDriveConnect,
   runCalibreDriveDisconnect,
 } from '@/services/calibre/calibreDriveConnect';
 import type { CalibreLibraryFolder } from '@/services/calibre/calibreDriveClient';
-import { BoxedList, NavigationRow, Tips } from '../primitives';
+import { CALIBRE_WEBDAV_PASSWORD_KEY } from '@/services/calibre/buildCalibreSource';
+import { connectCalibreWebDAV } from '@/services/calibre/calibreWebdavConnect';
+import { isCalibreConfigured } from '@/services/calibre/calibreSettings';
+import { BoxedList, NavigationRow, SettingsInput, SettingsRow, Tips } from '../primitives';
 
 const disconnectButtonClass = clsx(
   'eink-bordered',
@@ -28,25 +32,22 @@ const primaryButtonClass = clsx(
   'focus-visible:ring-base-content/40 focus-visible:outline-hidden focus-visible:ring-2',
 );
 
-/**
- * Connect Google Drive (read-only) and pick the folder that holds a Calibre
- * library's `metadata.db`. The library itself opens at `/calibre`.
- */
-const CalibreForm: React.FC = () => {
+type SourceKind = 'gdrive' | 'webdav';
+
+const toast = (type: 'info' | 'error', message: string) =>
+  eventDispatcher.dispatch('toast', { type, message });
+
+/** Sign in to Google Drive (read-only) and pick the folder that holds metadata.db. */
+const DriveSetup: React.FC = () => {
   const _ = useTranslation();
-  const router = useAppRouter();
   const { envConfig } = useEnv();
   const stored = useSettingsStore((s) => s.settings.calibre);
   const isConnected = !!stored?.accountLabel;
-  const hasLibrary = !!stored?.libraryFolderId;
-
   const [isConnecting, setIsConnecting] = useState(false);
   const [libraries, setLibraries] = useState<CalibreLibraryFolder[] | null>(null);
-  const [isChanging, setIsChanging] = useState(false);
-  const isPicking = isConnected && (!hasLibrary || isChanging);
 
   useEffect(() => {
-    if (!isPicking) return;
+    if (!isConnected) return;
     let cancelled = false;
     (async () => {
       try {
@@ -56,13 +57,13 @@ const CalibreForm: React.FC = () => {
       } catch (e) {
         console.warn('[calibre] library search failed', e);
         if (!cancelled) setLibraries([]);
-        eventDispatcher.dispatch('toast', { type: 'error', message: _('Failed to load') });
+        toast('error', _('Failed to load'));
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [isPicking, _]);
+  }, [isConnected, _]);
 
   const handleConnect = async () => {
     if (isConnecting) return;
@@ -70,33 +71,16 @@ const CalibreForm: React.FC = () => {
     try {
       const { accountLabel } = await runCalibreDriveConnect();
       await saveSysSettings(envConfig, 'calibre', {
+        kind: 'gdrive',
         accountLabel: accountLabel ?? _('Connected'),
       });
-      eventDispatcher.dispatch('toast', { type: 'info', message: _('Connected') });
+      toast('info', _('Connected'));
     } catch (e) {
       console.warn('[calibre] connect failed', e);
-      eventDispatcher.dispatch('toast', { type: 'error', message: _('Failed to connect') });
+      toast('error', _('Failed to connect'));
     } finally {
       setIsConnecting(false);
     }
-  };
-
-  const handleDisconnect = async () => {
-    await runCalibreDriveDisconnect();
-    await saveSysSettings(envConfig, 'calibre', {});
-    setLibraries(null);
-    setIsChanging(false);
-    eventDispatcher.dispatch('toast', { type: 'info', message: _('Disconnected') });
-  };
-
-  const handlePick = async (library: CalibreLibraryFolder) => {
-    await saveSysSettings(envConfig, 'calibre', {
-      accountLabel: stored?.accountLabel,
-      libraryFolderId: library.folderId,
-      libraryName: library.name,
-      dbFileId: library.dbFileId,
-    });
-    setIsChanging(false);
   };
 
   if (!isConnected) {
@@ -129,52 +113,204 @@ const CalibreForm: React.FC = () => {
     );
   }
 
+  if (libraries === null) {
+    return (
+      <div className='flex justify-center py-6'>
+        <span className='loading loading-spinner loading-md' />
+      </div>
+    );
+  }
+  if (libraries.length === 0) {
+    return (
+      <Tips>
+        <li>{_('No Calibre library found. Look for a folder that contains metadata.db.')}</li>
+      </Tips>
+    );
+  }
+  return (
+    <BoxedList title={_('Choose a Calibre library')}>
+      {libraries.map((library) => (
+        <NavigationRow
+          key={library.dbFileId}
+          title={library.name}
+          onClick={() =>
+            saveSysSettings(envConfig, 'calibre', {
+              kind: 'gdrive',
+              accountLabel: stored?.accountLabel,
+              libraryFolderId: library.folderId,
+              libraryName: library.name,
+              dbFileId: library.dbFileId,
+            })
+          }
+        />
+      ))}
+    </BoxedList>
+  );
+};
+
+/** Point the app at a Calibre folder on a WebDAV server (NAS, Nextcloud, …). */
+const WebDAVSetup: React.FC = () => {
+  const _ = useTranslation();
+  const { envConfig, appService } = useEnv();
+  const stored = useSettingsStore((s) => s.settings.calibre);
+  const [serverUrl, setServerUrl] = useState(stored?.webdavUrl ?? '');
+  const [username, setUsername] = useState(stored?.webdavUsername ?? '');
+  const [password, setPassword] = useState('');
+  const [libraryPath, setLibraryPath] = useState(stored?.libraryPath ?? '');
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleSave = async () => {
+    if (isSaving || !appService) return;
+    setIsSaving(true);
+    try {
+      const settings = await connectCalibreWebDAV(
+        { serverUrl, username, password, libraryPath },
+        { appService },
+      );
+      await saveSysSettings(envConfig, 'calibre', settings);
+      toast('info', _('Connected'));
+    } catch (e) {
+      console.warn('[calibre] WebDAV connect failed', e);
+      toast('error', _('Could not find metadata.db there. Check the address, login and folder.'));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   return (
     <div className='space-y-5'>
-      {isPicking ? (
-        libraries === null ? (
-          <div className='flex justify-center py-6'>
-            <span className='loading loading-spinner loading-md' />
-          </div>
-        ) : libraries.length === 0 ? (
-          <Tips>
-            <li>{_('No Calibre library found. Look for a folder that contains metadata.db.')}</li>
-          </Tips>
-        ) : (
-          <BoxedList title={_('Choose a Calibre library')}>
-            {libraries.map((library) => (
-              <NavigationRow
-                key={library.dbFileId}
-                title={library.name}
-                onClick={() => handlePick(library)}
-              />
-            ))}
-          </BoxedList>
-        )
-      ) : (
+      <BoxedList>
+        <SettingsRow label={_('Server URL')}>
+          <SettingsInput
+            type='url'
+            inputMode='url'
+            autoCapitalize='none'
+            autoCorrect='off'
+            placeholder='https://dav.example.com/remote.php/dav/files/me'
+            value={serverUrl}
+            onChange={(e) => setServerUrl(e.target.value)}
+          />
+        </SettingsRow>
+        <SettingsRow label={_('Username')}>
+          <SettingsInput
+            autoCapitalize='none'
+            autoCorrect='off'
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+        </SettingsRow>
+        <SettingsRow label={_('Password')}>
+          <SettingsInput
+            type='password'
+            autoComplete='off'
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </SettingsRow>
+        <SettingsRow label={_('Library folder')} description={_('The folder with metadata.db')}>
+          <SettingsInput
+            autoCapitalize='none'
+            autoCorrect='off'
+            placeholder='/Calibre Library'
+            value={libraryPath}
+            onChange={(e) => setLibraryPath(e.target.value)}
+          />
+        </SettingsRow>
+      </BoxedList>
+      <div className='flex justify-end'>
+        <button
+          type='button'
+          onClick={handleSave}
+          disabled={isSaving}
+          className={clsx(primaryButtonClass, isSaving && 'opacity-60')}
+        >
+          {isSaving ? <span className='loading loading-spinner loading-sm' /> : _('Save')}
+        </button>
+      </div>
+      <Tips>
+        <li>{_('Use https when the server is outside your home network.')}</li>
+        <li>{_('The password is kept in the secure storage of this device.')}</li>
+      </Tips>
+    </div>
+  );
+};
+
+/**
+ * Where the Calibre library is: Google Drive (read-only) or a WebDAV server.
+ * The library itself opens at `/calibre`.
+ */
+const CalibreForm: React.FC = () => {
+  const _ = useTranslation();
+  const router = useAppRouter();
+  const { envConfig } = useEnv();
+  const stored = useSettingsStore((s) => s.settings.calibre);
+  const configured = isCalibreConfigured(stored);
+  const [kind, setKind] = useState<SourceKind>(stored?.kind ?? 'gdrive');
+  const [isChanging, setIsChanging] = useState(false);
+
+  const handleRemove = async () => {
+    if (stored?.kind === 'webdav') {
+      await clearSecureItem({ key: CALIBRE_WEBDAV_PASSWORD_KEY }).catch(() => undefined);
+    } else {
+      await runCalibreDriveDisconnect();
+    }
+    await saveSysSettings(envConfig, 'calibre', {});
+    setIsChanging(false);
+    toast('info', _('Disconnected'));
+  };
+
+  const sourceLabel = stored?.kind === 'webdav' ? _('WebDAV') : _('Google Drive');
+
+  if (configured && !isChanging) {
+    return (
+      <div className='space-y-5'>
         <BoxedList>
           <NavigationRow
             title={_('Open library')}
-            status={stored?.libraryName}
+            status={`${stored?.libraryName ?? ''} · ${sourceLabel}`}
             onClick={() => router.push('/calibre')}
           />
           <NavigationRow
             title={_('Change library')}
             onClick={() => {
-              setLibraries(null);
+              setKind(stored?.kind ?? 'gdrive');
               setIsChanging(true);
             }}
           />
         </BoxedList>
-      )}
-      <Tips>
-        <li>{_('Connected as {{account}}.', { account: stored?.accountLabel })}</li>
-      </Tips>
-      <div className='flex justify-end'>
-        <button type='button' onClick={handleDisconnect} className={disconnectButtonClass}>
-          {_('Disconnect')}
-        </button>
+        <div className='flex justify-end'>
+          <button type='button' onClick={handleRemove} className={disconnectButtonClass}>
+            {_('Disconnect')}
+          </button>
+        </div>
       </div>
+    );
+  }
+
+  return (
+    <div className='space-y-5'>
+      <div role='tablist' className='tabs tabs-box'>
+        {(['gdrive', 'webdav'] as const).map((option) => (
+          <button
+            key={option}
+            type='button'
+            role='tab'
+            aria-selected={kind === option}
+            className={clsx('tab flex-1', kind === option && 'tab-active')}
+            onClick={() => setKind(option)}
+          >
+            {option === 'gdrive' ? _('Google Drive') : _('WebDAV')}
+          </button>
+        ))}
+      </div>
+      {kind === 'gdrive' ? <DriveSetup /> : <WebDAVSetup />}
+      {(isChanging || stored?.accountLabel) && (
+        <div className='flex justify-end'>
+          <button type='button' onClick={handleRemove} className={disconnectButtonClass}>
+            {_('Disconnect')}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { IoChevronBack } from 'react-icons/io5';
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useKeyDownActions } from '@/hooks/useKeyDownActions';
 import { useLibrary } from '@/hooks/useLibrary';
@@ -15,13 +14,12 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { Toast } from '@/components/Toast';
 import { CachedImage } from '@/components/CachedImage';
-import { downloadFile } from '@/libs/storage';
 import { getFileExtFromMimeType } from '@/libs/document';
 import { ImportError } from '@/services/errors';
-import { queueOPDSBookUploads } from '@/services/opds/cloudUpload';
 import { applyOPDSMetadata, getOPDSBookMetadata } from '@/services/opds/metadata';
-import { buildCalibreDriveClient } from '@/services/calibre/calibreDriveConnect';
-import type { CalibreDriveClient } from '@/services/calibre/calibreDriveClient';
+import { buildCalibreSource } from '@/services/calibre/buildCalibreSource';
+import type { CalibreSource } from '@/services/calibre/calibreSource';
+import { calibreLibraryKey, isCalibreConfigured } from '@/services/calibre/calibreSettings';
 import {
   calibreBookToPublication,
   loadCalibreBooks,
@@ -35,6 +33,7 @@ import { PublicationView } from '../opds/components/PublicationView';
 
 const PAGE_SIZE = 60;
 const COVER_PREFIX = 'calibre-cover:';
+const FILE_PREFIX = 'calibre-file:';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -42,11 +41,12 @@ export default function CalibrePage() {
   const _ = useTranslation();
   const router = useRouter();
   const { appService } = useEnv();
-  const { user } = useAuth();
   const { libraryLoaded } = useLibrary();
   const { safeAreaInsets, isIPhoneDuo } = useThemeStore();
   const { settings } = useSettingsStore();
-  const { libraryFolderId, dbFileId, libraryName } = settings.calibre ?? {};
+  const calibre = settings.calibre;
+  const configured = isCalibreConfigured(calibre);
+  const libraryKey = calibre && configured ? calibreLibraryKey(calibre) : '';
 
   const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState('');
@@ -56,7 +56,7 @@ export default function CalibrePage() {
   const [selected, setSelected] = useState<CalibreBook | null>(null);
   const [acquisitions, setAcquisitions] = useState<{ href: string; format: string }[]>([]);
 
-  const clientRef = useRef<CalibreDriveClient | null>(null);
+  const sourceRef = useRef<CalibreSource | null>(null);
   const booksById = useRef(new Map<number, CalibreBook>());
 
   useTheme({ systemUIVisible: false });
@@ -67,33 +67,26 @@ export default function CalibrePage() {
   }, [selected, router]);
   useKeyDownActions({ onCancel: goBack });
 
-  // Download metadata.db (only when Drive has a newer copy) and read the books.
+  // Download metadata.db (only when the library has a newer copy) and read the books.
   useEffect(() => {
-    if (!appService || !libraryFolderId || !dbFileId) return;
+    if (!appService || !configured) return;
     let cancelled = false;
     (async () => {
       try {
-        const client = await buildCalibreDriveClient();
-        if (!client) throw new Error(_('Sign in again in Settings → Integrations.'));
-        clientRef.current = client;
+        const source = await buildCalibreSource(calibre, appService);
+        if (!source) throw new Error(_('Sign in again in Settings → Calibre.'));
+        sourceRef.current = source;
 
-        const dbPath = await appService.resolveFilePath(`calibre_${dbFileId}.db`, 'Cache');
-        const remote = await client.fileInfo(dbFileId);
-        const stampPath = `calibre_${dbFileId}.stamp`;
+        const dbPath = await appService.resolveFilePath(`calibre_${libraryKey}.db`, 'Cache');
+        const remoteStamp = await source.dbStamp();
+        const stampPath = `calibre_${libraryKey}.stamp`;
         const stamp = await appService
           .readFile(stampPath, 'Cache', 'text')
-          .then((s) => String(s))
+          .then((text) => String(text))
           .catch(() => '');
-        if (!(await appService.exists(dbPath, 'None')) || stamp !== remote.modifiedTime) {
-          await downloadFile({
-            appService,
-            dst: dbPath,
-            cfp: '',
-            url: client.mediaUrl(dbFileId),
-            headers: await client.authHeaders(),
-            singleThreaded: true,
-          });
-          await appService.writeFile(stampPath, 'Cache', remote.modifiedTime ?? '');
+        if (!(await appService.exists(dbPath, 'None')) || stamp !== remoteStamp) {
+          await source.downloadDb(dbPath);
+          await appService.writeFile(stampPath, 'Cache', remoteStamp);
         }
 
         const { NativeDatabaseService } = await import('@/services/database/nativeDatabaseService');
@@ -109,7 +102,7 @@ export default function CalibrePage() {
         setBooks(loaded);
         setStatus('ready');
       } catch (e) {
-        console.error('Calibre Drive: failed to load the library', e);
+        console.error('Calibre: failed to load the library', e);
         if (cancelled) return;
         setError(e instanceof Error ? e.message : String(e));
         setStatus('error');
@@ -118,7 +111,8 @@ export default function CalibrePage() {
     return () => {
       cancelled = true;
     };
-  }, [appService, libraryFolderId, dbFileId, _]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appService, libraryKey, _]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -128,57 +122,45 @@ export default function CalibrePage() {
     );
   }, [books, query]);
 
-  const handleSelect = useCallback(
-    async (book: CalibreBook) => {
-      const client = clientRef.current;
-      if (!client || !libraryFolderId) return;
-      setSelected(book);
-      setAcquisitions([]);
-      try {
-        const files = await client.listBookFiles(libraryFolderId, book.path);
-        const byName = new Map(files.map((f) => [f.name.toLowerCase(), f.id]));
-        setAcquisitions(
-          book.formats.flatMap(({ format, name }) => {
-            const id = byName.get(`${name}.${format.toLowerCase()}`.toLowerCase());
-            return id ? [{ href: client.mediaUrl(id), format }] : [];
-          }),
-        );
-      } catch (e) {
-        console.error('Calibre Drive: failed to list book files', e);
-      }
-    },
-    [libraryFolderId],
-  );
+  const handleSelect = useCallback(async (book: CalibreBook) => {
+    const source = sourceRef.current;
+    if (!source) return;
+    setSelected(book);
+    setAcquisitions([]);
+    try {
+      const files = await source.listBookFiles(book.path);
+      const byName = new Map(files.map((f) => [f.name.toLowerCase(), f.ref]));
+      setAcquisitions(
+        book.formats.flatMap(({ format, name }) => {
+          const ref = byName.get(`${name}.${format.toLowerCase()}`.toLowerCase());
+          return ref ? [{ href: `${FILE_PREFIX}${encodeURIComponent(ref)}`, format }] : [];
+        }),
+      );
+    } catch (e) {
+      console.error('Calibre: failed to list book files', e);
+    }
+  }, []);
 
   // Cards and the detail view ask for `calibre-cover:<id>`; the first request
-  // downloads cover.jpg from the book's Drive folder into the cache.
+  // downloads cover.jpg from the book's folder into the cache.
   const handleGenerateCachedImageUrl = useCallback(
     async (url: string, cacheVersion?: string) => {
-      const client = clientRef.current;
+      const source = sourceRef.current;
       const book = booksById.current.get(Number(url.slice(COVER_PREFIX.length)));
-      if (!appService || !client || !libraryFolderId || !book || !url.startsWith(COVER_PREFIX)) {
-        return url;
-      }
+      if (!appService || !source || !book || !url.startsWith(COVER_PREFIX)) return url;
       const cachedPath = await appService.resolveFilePath(
-        `calibre_cover_${book.id}_${md5(`${libraryFolderId}${cacheVersion ?? ''}`)}.jpg`,
+        `calibre_cover_${book.id}_${md5(`${libraryKey}${cacheVersion ?? ''}`)}.jpg`,
         'Cache',
       );
       if (!(await appService.exists(cachedPath, 'None'))) {
-        const files = await client.listBookFiles(libraryFolderId, book.path);
+        const files = await source.listBookFiles(book.path);
         const cover = files.find((f) => f.name.toLowerCase() === 'cover.jpg');
         if (!cover) throw new Error(`No cover.jpg for ${book.path}`);
-        await downloadFile({
-          appService,
-          dst: cachedPath,
-          cfp: '',
-          url: client.mediaUrl(cover.id),
-          headers: await client.authHeaders(),
-          singleThreaded: true,
-        });
+        await source.downloadFile(cover.ref, cachedPath);
       }
       return appService.getImageURL(cachedPath);
     },
-    [appService, libraryFolderId],
+    [appService, libraryKey],
   );
 
   const handleDownload = useCallback(
@@ -187,19 +169,15 @@ export default function CalibrePage() {
       type?: string,
       onProgress?: (progress: { progress: number; total: number }) => void,
     ) => {
-      const client = clientRef.current;
-      if (!appService || !libraryLoaded || !client || !selected) return;
+      const source = sourceRef.current;
+      if (!appService || !libraryLoaded || !source || !selected) return;
       const ext = getFileExtFromMimeType(type);
       const dst = await appService.resolveFilePath(`${uniqueId()}${ext ? `.${ext}` : ''}`, 'Cache');
-      await downloadFile({
-        appService,
+      await source.downloadFile(
+        decodeURIComponent(href.slice(FILE_PREFIX.length)),
         dst,
-        cfp: '',
-        url: href,
-        headers: await client.authHeaders(),
-        singleThreaded: true,
         onProgress,
-      });
+      );
       const { library, setLibrary } = useLibraryStore.getState();
       try {
         const book = await appService.importBook(dst, library);
@@ -212,16 +190,15 @@ export default function CalibrePage() {
             ? { series: selected.series, seriesIndex: selected.seriesIndex }
             : {}),
         });
-        queueOPDSBookUploads(!!user, useSettingsStore.getState().settings, [book]);
         setLibrary(library);
         appService.saveLibraryBooks(library);
         return book;
       } catch (importError) {
-        console.error('Calibre Drive: import failed', importError);
+        console.error('Calibre: import failed', importError);
         throw new ImportError(importError);
       }
     },
-    [appService, libraryLoaded, selected, user],
+    [appService, libraryLoaded, selected],
   );
 
   const publication = useMemo(
@@ -257,7 +234,7 @@ export default function CalibrePage() {
         ) : (
           <>
             <h1 className='line-clamp-1 text-base font-semibold'>
-              {libraryName || _('Calibre Library')}
+              {calibre?.libraryName || _('Calibre Library')}
             </h1>
             <input
               type='search'
@@ -274,10 +251,10 @@ export default function CalibrePage() {
       </div>
 
       <main className='flex-1 overflow-auto'>
-        {!libraryFolderId || !dbFileId ? (
+        {!configured ? (
           <div className='mx-auto max-w-md space-y-4 p-6'>
             <p className='text-base-content/70 text-sm'>
-              {_('Connect Google Drive and choose your Calibre library.')}
+              {_('Choose where your Calibre library is.')}
             </p>
             <CalibreForm />
           </div>
