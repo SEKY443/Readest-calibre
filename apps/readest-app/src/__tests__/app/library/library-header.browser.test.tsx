@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, fireEvent } from '@testing-library/react';
 import { page } from 'vitest/browser';
 import { DropdownProvider } from '@/context/DropdownContext';
@@ -15,6 +15,7 @@ vi.mock('@/hooks/useShortcuts', () => ({ default: () => {} }));
 vi.mock('@/app/library/components/SettingsMenu', () => ({
   default: () => <Menu className='settings-menu dropdown-content no-triangle mt-2'>Settings</Menu>,
 }));
+vi.mock('@/app/library/components/ImportMenu', () => ({ default: () => null }));
 vi.mock('@/app/library/components/ViewMenu', () => ({
   default: () => (
     <Menu
@@ -42,6 +43,7 @@ const renderHeader = () =>
           searchQuery=''
           searchTarget='books'
           searchConfig={DEFAULT_BOOK_SEARCH_CONFIG}
+          onImportBooksFromFiles={noop}
           onToggleSelectMode={noop}
           onSelectAll={noop}
           onDeselectAll={noop}
@@ -52,6 +54,27 @@ const renderHeader = () =>
       </div>
     </DropdownProvider>,
   );
+
+describe('library search actions', () => {
+  for (const width of [768, 1200]) {
+    for (const dir of ['ltr', 'rtl']) {
+      it(`centers Select Books between Import and the input end at ${width}px in ${dir}`, async () => {
+        await page.viewport(width, 900);
+        document.documentElement.dir = dir;
+        const { getByRole } = renderHeader();
+        const input = getByRole('textbox').getBoundingClientRect();
+        const plus = getByRole('button', { name: 'Import Books' }).getBoundingClientRect();
+        const select = getByRole('button', { name: 'Select Books' }).getBoundingClientRect();
+        const plusCenter = (plus.left + plus.right) / 2;
+        const selectCenter = (select.left + select.right) / 2;
+        expect(selectCenter).toBeCloseTo(
+          (plusCenter + (dir === 'ltr' ? input.right : input.left)) / 2,
+          0,
+        );
+      });
+    }
+  }
+});
 
 it.each([
   390, 627,

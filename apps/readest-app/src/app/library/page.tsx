@@ -1735,6 +1735,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         <LibraryHeader
           isSelectMode={isSelectMode}
           isSelectAll={isSelectAll}
+          onImportBooksFromFiles={handleImportBooksFromFiles}
+          onImportFromCalibre={isCalibreSupported() ? () => router.push('/calibre') : undefined}
           onToggleSelectMode={() => handleSetSelectMode(!isSelectMode)}
           onSelectAll={handleSelectAll}
           onDeselectAll={handleDeselectAll}
