@@ -36,6 +36,9 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
   const [ttsSkipInlineAnnotations, setTtsSkipInlineAnnotations] = useState(
     viewSettings.ttsSkipInlineAnnotations ?? false,
   );
+  const [ttsDisableVolumeKeyFlip, setTtsDisableVolumeKeyFlip] = useState(
+    viewSettings.ttsDisableVolumeKeyFlip ?? false,
+  );
   const [ttsHighlightStyle, setTtsHighlightStyle] = useState(
     viewSettings.ttsHighlightOptions.style,
   );
@@ -63,6 +66,7 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
         React.SetStateAction<string>
       >,
       ttsSkipInlineAnnotations: setTtsSkipInlineAnnotations,
+      ttsDisableVolumeKeyFlip: setTtsDisableVolumeKeyFlip,
     });
   };
 
@@ -108,6 +112,19 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ttsSkipInlineAnnotations]);
+
+  useEffect(() => {
+    if (ttsDisableVolumeKeyFlip === viewSettings.ttsDisableVolumeKeyFlip) return;
+    saveViewSettings(
+      envConfig,
+      bookKey,
+      'ttsDisableVolumeKeyFlip',
+      ttsDisableVolumeKeyFlip,
+      false,
+      false,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ttsDisableVolumeKeyFlip]);
 
   const handleTTSStyleChange = (style: TTSHighlightStyle) => {
     setTtsHighlightStyle(style);
@@ -157,6 +174,18 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
         onCustomColorsChange={handleCustomTtsColorsChange}
         data-setting-id='settings.tts.ttsHighlightStyle'
       />
+
+      <BoxedList title={_('Controls')} data-setting-id='settings.tts.controls'>
+        <SettingsSwitchRow
+          label={_('Disable Volume-Key Page Turning')}
+          description={_(
+            'While Read Aloud is playing or paused, volume keys only change the volume',
+          )}
+          checked={ttsDisableVolumeKeyFlip}
+          onChange={() => setTtsDisableVolumeKeyFlip(!ttsDisableVolumeKeyFlip)}
+          data-setting-id='settings.tts.disableVolumeKeyFlip'
+        />
+      </BoxedList>
 
       {showInlineReadings && (
         <BoxedList title={_('Speech')} data-setting-id='settings.tts.speech'>

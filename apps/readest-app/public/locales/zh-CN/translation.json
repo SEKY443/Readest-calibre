@@ -1582,5 +1582,8 @@
   "Calibre library is available in the Android and desktop apps.": "Calibre 书库仅在 Android 和桌面版应用中可用。",
   "Browse a Calibre library on Google Drive or a WebDAV server and download books.": "浏览存放在 Google 云端硬盘或 WebDAV 服务器上的 Calibre 书库并下载图书。",
   "Downloaded Only": "仅显示已下载",
-  "Downloading {{title}}…": "正在下载《{{title}}》…"
+  "Downloading {{title}}…": "正在下载《{{title}}》…",
+  "Controls": "控制",
+  "Disable Volume-Key Page Turning": "禁用音量键翻页",
+  "While Read Aloud is playing or paused, volume keys only change the volume": "朗读播放或暂停时，音量键只调节音量"
 }

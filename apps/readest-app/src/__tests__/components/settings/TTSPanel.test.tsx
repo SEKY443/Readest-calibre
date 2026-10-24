@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
     ttsHighlightGranularity: 'word',
     ttsHighlightOptions: { style: 'highlight', color: '#808080' },
     ttsSkipInlineAnnotations: false,
+    ttsDisableVolumeKeyFlip: false,
   } as unknown as ViewSettings,
   token: null as string | null,
   user: null as { id: string } | null,
@@ -116,6 +117,36 @@ describe('TTSPanel inline reading annotations', () => {
     render(<TTSPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
 
     expect(screen.queryByText('Skip Parenthetical Readings')).toBeNull();
+  });
+});
+
+describe('TTSPanel volume-key page turning', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.uiLocale = 'en-US';
+    state.viewSettings.ttsDisableVolumeKeyFlip = false;
+  });
+
+  afterEach(cleanup);
+
+  it('offers a switch, in any language, that is saved as a view setting', async () => {
+    render(<TTSPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
+    const row = screen.getByText('Disable Volume-Key Page Turning').closest('label')!;
+    const toggle = row.querySelector('input[type="checkbox"]') as HTMLInputElement;
+
+    expect(toggle.checked).toBe(false);
+    fireEvent.click(toggle);
+
+    await waitFor(() =>
+      expect(saveViewSettings).toHaveBeenCalledWith(
+        {},
+        'book-1',
+        'ttsDisableVolumeKeyFlip',
+        true,
+        false,
+        false,
+      ),
+    );
   });
 });
 

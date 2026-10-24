@@ -453,6 +453,8 @@ export interface TTSConfig {
   ttsMediaMetadata: TTSMediaMetadataMode;
   ttsPlayerStyle: TTSPlayerStyle;
   ttsSkipInlineAnnotations: boolean;
+  // While a Read Aloud session is open (playing or paused), volume keys never turn pages.
+  ttsDisableVolumeKeyFlip: boolean;
   // Sentence-by-sentence Read Aloud: pause after every sentence (#5233).
   ttsPauseAfterSentence: boolean;
 }

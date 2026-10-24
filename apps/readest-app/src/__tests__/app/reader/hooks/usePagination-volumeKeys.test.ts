@@ -192,3 +192,45 @@ describe('usePagination volume-key interception with TTS (#4691)', () => {
     expect(view.prev).toHaveBeenCalled();
   });
 });
+
+describe('usePagination volume keys while Read Aloud is active, with the disable setting on', () => {
+  beforeEach(() => {
+    h.viewSettings = { volumeKeysToFlip: true, ttsDisableVolumeKeyFlip: true };
+  });
+
+  test('does not page-flip on volume keys while TTS is paused', async () => {
+    const view = makeView();
+    setupWithView(view);
+    await emitPlayback('playing');
+    await emitPlayback('paused');
+
+    await pressVolumeKey('VolumeDown');
+    await pressVolumeKey('VolumeUp');
+
+    expect(view.next).not.toHaveBeenCalled();
+    expect(view.prev).not.toHaveBeenCalled();
+  });
+
+  test('leaves the volume keys to the OS while TTS is paused', async () => {
+    setup();
+    await emitPlayback('playing');
+    vi.mocked(interceptKeys).mockClear();
+
+    await emitPlayback('paused');
+
+    expect(interceptKeys).not.toHaveBeenCalledWith({ volumeKeys: true });
+    expect(useDeviceControlStore.getState().volumeKeysIntercepted).toBe(false);
+  });
+
+  test('page-flips on volume keys again once TTS has stopped', async () => {
+    const view = makeView();
+    setupWithView(view);
+    await emitPlayback('playing');
+    await emitPlayback('stopped');
+
+    await pressVolumeKey('VolumeDown');
+
+    expect(view.next).toHaveBeenCalled();
+    expect(useDeviceControlStore.getState().volumeKeysIntercepted).toBe(true);
+  });
+});

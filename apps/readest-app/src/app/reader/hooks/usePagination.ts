@@ -297,6 +297,11 @@ export const usePagination = (
   // the ttsPlaying state directly without going stale. This ref mirrors it for
   // the volume-key page-flip guard.
   const ttsPlayingRef = useRef(false);
+  // A Read Aloud session is open, playing or paused. With the "disable volume-key
+  // page turning" setting on, an open session keeps the volume keys for volume.
+  const [ttsActive, setTtsActive] = useState(false);
+  const ttsActiveRef = useRef(false);
+  const disableFlipWhileTts = !!getViewSettings(bookKey)?.ttsDisableVolumeKeyFlip;
 
   const handlePageFlip = async (
     msg: MessageEvent | CustomEvent | React.MouseEvent<HTMLDivElement, MouseEvent>,
@@ -445,7 +450,8 @@ export const usePagination = (
       if (
         msg.type === 'native-key-down' &&
         viewSettings?.volumeKeysToFlip &&
-        !ttsPlayingRef.current
+        !ttsPlayingRef.current &&
+        !(viewSettings.ttsDisableVolumeKeyFlip && ttsActiveRef.current)
       ) {
         const { keyName } = msg.detail;
         setHoveredBookKey('');
@@ -617,8 +623,11 @@ export const usePagination = (
       const detail = (event as CustomEvent).detail as { bookKey?: string; state?: string };
       if (detail?.bookKey !== bookKey) return;
       const playing = detail.state === 'playing';
+      const active = detail.state === 'playing' || detail.state === 'paused';
       ttsPlayingRef.current = playing;
+      ttsActiveRef.current = active;
       setTtsPlaying(playing);
+      setTtsActive(active);
     };
     eventDispatcher.on('tts-playback-state', handlePlaybackState);
     return () => {
@@ -627,20 +636,22 @@ export const usePagination = (
   }, [bookKey]);
 
   // Volume-key page-flip interception (mobile only). Acquired only while the
-  // setting is on and TTS isn't playing; the matching release on re-run/unmount
+  // setting is on and TTS isn't playing (or, with the disable setting, open);
+  // the matching release on re-run/unmount
   // keeps the reference count balanced.
   useEffect(() => {
     if (!appService?.isMobileApp) return;
 
     const viewSettings = getViewSettings(bookKey);
     if (!viewSettings?.volumeKeysToFlip || ttsPlaying) return;
+    if (disableFlipWhileTts && ttsActive) return;
 
     acquireVolumeKeyInterception();
     return () => {
       releaseVolumeKeyInterception();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ttsPlaying]);
+  }, [ttsPlaying, ttsActive, disableFlipWhileTts]);
 
   // Hardware page turner: native-key + DOM-key listeners and native
   // media-key interception, re-evaluated whenever the setting changes.
