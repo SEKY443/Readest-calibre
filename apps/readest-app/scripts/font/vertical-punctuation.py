@@ -30,6 +30,7 @@ import copy
 import sys
 
 from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.reverseContourPen import ReverseContourPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
@@ -100,6 +101,29 @@ QUOTE_LOOKS = {0x201C: 0x300C, 0x201D: 0x300D, 0x2018: 0x300E, 0x2019: 0x300F}
 SCALE, CORNER_X, CORNER_Y = 0.8, 0.72, 0.76  # em from the left, share of the cell height
 RIGHT_SCALE, RIGHT_X, RIGHT_Y = 0.85, 0.66, 0.64
 FEATURES = ('vert', 'vrt2')
+# White brackets. The font's own 〖〗〘〙｟｠ are clean geometric shapes from another
+# font; these are redrawn from its hand-drawn brackets instead.
+# 〖〗: the solid 【】 with a hole; the hole is nudged toward the flat side so the
+# curved side keeps a wall. (source, hole offset in em)
+WALL = 0.07  # em, wall thickness of the hollow brackets
+HOLLOW = {0x3016: (0x3010, -0.035), 0x3017: (0x3011, 0.035)}
+# 〘〙｟｠: two copies of 〔〕（）. (source, offsets of the two copies in em)
+GAP = 0.08  # em, distance between the two strokes
+DOUBLE = {
+    0x3018: (0x3014, (-GAP, 0)),
+    0x3019: (0x3015, (0, GAP)),
+    0xFF5F: (0xFF08, (-GAP / 2, GAP / 2)),
+    0xFF60: (0xFF09, (-GAP / 2, GAP / 2)),
+}
+# Paired marks hug the text they enclose: in vertical text an opening mark sits at the
+# bottom of its cell and a closing mark at the top.
+OPEN = {0xFF08, 0xFF5B, 0x3014, 0x3010, 0x300A, 0x3008, 0x300C, 0x300E, 0x3016, 0x3018, 0xFF5F, 0xFF3B}
+CLOSE = {0xFF09, 0xFF5D, 0x3015, 0x3011, 0x300B, 0x3009, 0x300D, 0x300F, 0x3017, 0x3019, 0xFF60, 0xFF3D}
+EDGE = 0.06  # em left between a paired mark's ink and the edge of its cell
+# 《》 are two 〈〉 stacked in vertical text, the second one mirrored left to right so the
+# two hand-drawn marks are not identical: vertical form -> (character, its single mark).
+STACKED = {0xFE3D: (0x300A, 0x3008), 0xFE3E: (0x300B, 0x3009)}
+PAIR_STEP = 0.24  # em between the centers of the two stacked marks (they nest)
 # Middle dots made full-width and centered; the outline is the font's own U+30FB.
 DOTS = [0x00B7, 0x2027]
 DOT_SOURCE = 0x30FB
@@ -141,33 +165,54 @@ def shift_to(matrix, box, cx, cy):
     return (a, b, c, d, e + cx - (x0 + x1) / 2, f + cy - (y0 + y1) / 2)
 
 
-def placement(font, source, kind):
+def side_of(horizontal):
+    return 'open' if horizontal in OPEN else 'close' if horizontal in CLOSE else None
+
+
+def placement(font, source, kind, side=None, copies=1):
+    """Matrices (one per copy) that draw `source` as its vertical form."""
     upm = font['head'].unitsPerEm
     bottom, height = cell(font)
     box = ink(font, source)
-    if kind == CORNER:
-        s = SCALE
-        return shift_to((s, 0, 0, s, 0, 0), box, CORNER_X * upm, bottom + CORNER_Y * height)
-    if kind == RIGHT:
-        s = RIGHT_SCALE
-        return shift_to((s, 0, 0, s, 0, 0), box, RIGHT_X * upm, bottom + RIGHT_Y * height)
-    if kind == TURN_CENTER:
-        return shift_to(turn(font), box, upm / 2, bottom + height / 2)
-    return turn(font)
+    if kind in (CORNER, RIGHT):
+        scale, cx, cy = (SCALE, CORNER_X, CORNER_Y) if kind == CORNER else (RIGHT_SCALE, RIGHT_X, RIGHT_Y)
+        return [shift_to((scale, 0, 0, scale, 0, 0), box, cx * upm, bottom + cy * height)]
+    base = turn(font)
+    if kind == TURN and side is None:
+        return [base]
+    x0, y0, x1, y1 = apply(base, box)
+    offsets = [(i - (copies - 1) / 2) * PAIR_STEP * upm for i in range(copies)]
+    top_y, bottom_y = y1 + max(offsets), y0 + min(offsets)
+    dx = upm / 2 - (x0 + x1) / 2 if kind == TURN_CENTER else 0
+    if side == 'open':
+        dy = bottom + EDGE * upm - bottom_y
+    elif side == 'close':
+        dy = bottom + height - EDGE * upm - top_y
+    else:
+        dy = bottom + height / 2 - (top_y + bottom_y) / 2
+    a, b, c, d, e, f = base
+    return [(a, b, c, d, e + dx, f + dy + off) for off in offsets]
 
 
-def put_glyph(font, name, source, matrix):
-    """Draw `source` through `matrix` as glyph `name`; keeps lsb equal to xMin."""
+def put_glyph(font, name, source, matrices, mirror_last=False):
+    """Draw `source` once per matrix as glyph `name`; keeps lsb equal to xMin.
+
+    With `mirror_last` the last copy is mirrored left to right about the cell center.
+    """
+    upm = font['head'].unitsPerEm
     glyph_set = font.getGlyphSet()
     pen = TTGlyphPen(glyph_set)
-    glyph_set[source].draw(TransformPen(pen, matrix))
+    for i, (a, b, c, d, e, f) in enumerate(matrices):
+        if mirror_last and i == len(matrices) - 1:
+            glyph_set[source].draw(TransformPen(ReverseContourPen(pen), (-a, b, -c, d, upm - e, f)))
+        else:
+            glyph_set[source].draw(TransformPen(pen, (a, b, c, d, e, f)))
     glyph = pen.glyph()
     font['glyf'][name] = glyph
     glyph.recalcBounds(font['glyf'])
-    # The rasterizer shifts an outline by (xMin - lsb): keep them equal.
     # Browsers center an upright glyph in a vertical column by its advance, so the
     # advance must be the full em the outline was placed in (〈〉 are half-width).
-    font['hmtx'][name] = (font['head'].unitsPerEm, glyph.xMin)
+    font['hmtx'][name] = (upm, glyph.xMin)
 
 
 def set_cmap(font, cp, name):
@@ -176,10 +221,47 @@ def set_cmap(font, cp, name):
             table.cmap[cp] = name
 
 
+def hollow_glyph(font, name, source, shift):
+    """Glyph `name`: the outline of `source` with a hole cut out, nudged by `shift` em."""
+    upm = font['head'].unitsPerEm
+    glyph_set = font.getGlyphSet()
+    x0, y0, x1, y1 = ink(font, source)
+    wall = WALL * upm
+    sx, sy = (x1 - x0 - 2 * wall) / (x1 - x0), (y1 - y0 - 2 * wall) / (y1 - y0)
+    pen = TTGlyphPen(glyph_set)
+    glyph_set[source].draw(pen)
+    inner = (sx, 0, 0, sy, (x0 + x1) / 2 * (1 - sx) + shift * upm, (y0 + y1) / 2 * (1 - sy))
+    glyph_set[source].draw(TransformPen(ReverseContourPen(pen), inner))
+    store(font, name, pen.glyph(), font['hmtx'][source][0])
+
+
+def double_glyph(font, name, source, offsets):
+    """Glyph `name`: copies of `source` moved sideways by `offsets` em."""
+    upm = font['head'].unitsPerEm
+    glyph_set = font.getGlyphSet()
+    pen = TTGlyphPen(glyph_set)
+    for dx in offsets:
+        glyph_set[source].draw(TransformPen(pen, (1, 0, 0, 1, dx * upm, 0)))
+    glyph = pen.glyph()
+    glyph.recalcBounds(font['glyf'])
+    store(font, name, glyph, max(font['hmtx'][source][0], int(glyph.xMax + 0.03 * upm)))
+
+
+def store(font, name, glyph, advance):
+    font['glyf'][name] = glyph
+    glyph.recalcBounds(font['glyf'])
+    font['hmtx'][name] = (advance, glyph.xMin)
+
+
 def build(source, out):
     font = TTFont(source)
     cmap = dict(font.getBestCmap())
     mapping = {}
+
+    for cp, (src, shift) in HOLLOW.items():
+        hollow_glyph(font, cmap[cp], cmap[src], shift)
+    for cp, (src, offsets) in DOUBLE.items():
+        double_glyph(font, cmap[cp], cmap[src], offsets)
 
     # ⋯ is missing: make it from … , raised to the middle of the line.
     bottom, height = cell(font)
@@ -188,9 +270,11 @@ def build(source, out):
         font,
         'uni22EF',
         ellipsis,
-        shift_to(
-            (1, 0, 0, 1, 0, 0), ink(font, ellipsis), font['head'].unitsPerEm / 2, bottom + height / 2
-        ),
+        [
+            shift_to(
+                (1, 0, 0, 1, 0, 0), ink(font, ellipsis), font['head'].unitsPerEm / 2, bottom + height / 2
+            )
+        ],
     )
     set_cmap(font, 0x22EF, 'uni22EF')
     cmap[0x22EF] = 'uni22EF'
@@ -199,13 +283,26 @@ def build(source, out):
         if horizontal not in cmap:
             continue
         name = f'uni{target:04X}' if target else f'{cmap[horizontal]}.vert'
-        put_glyph(font, name, cmap[horizontal], placement(font, cmap[horizontal], kind))
+        put_glyph(
+            font,
+            name,
+            cmap[horizontal],
+            placement(font, cmap[horizontal], kind, side_of(horizontal)),
+        )
         if target:
             set_cmap(font, target, name)
         mapping[cmap[horizontal]] = name
     for horizontal, target in ALIASES.items():
         if horizontal in cmap:
             mapping[cmap[horizontal]] = f'uni{target:04X}'
+    for target, (horizontal, single) in STACKED.items():
+        put_glyph(
+            font,
+            f'uni{target:04X}',
+            cmap[single],
+            placement(font, cmap[single], TURN_CENTER, side_of(horizontal), copies=2),
+            mirror_last=True,
+        )
 
     # The font draws “ ” ‘ ’ with the glyphs of 「 」 『 』. Give the quotes glyphs of
     # their own (horizontal text keeps looking the same), then show them as vertical
@@ -228,7 +325,7 @@ def build(source, out):
         matrix = shift_to(
             (1, 0, 0, 1, 0, 0), ink(font, dot), font['head'].unitsPerEm / 2, bottom + height / 2
         )
-        put_glyph(font, name, dot, matrix)
+        put_glyph(font, name, dot, [matrix])
         set_cmap(font, cp, name)
 
     font['maxp'].numGlyphs = len(font.getGlyphOrder())
@@ -314,11 +411,21 @@ def check(path):
             assert cx > 0.58 * upm and cy > cell_mid, f'{label}: not right of center'
         elif kind == TURN_CENTER:
             assert abs(cx - upm / 2) < 0.03 * upm, f'{label}: not centered across'
-            assert abs(cy - cell_mid) < 0.03 * upm, f'{label}: not centered along'
+            if side_of(horizontal) is None:
+                assert abs(cy - cell_mid) < 0.03 * upm, f'{label}: not centered along'
         else:
             # Parentheses are tall arcs even after turning; everything else is wider than tall.
             assert x1 - x0 > y1 - y0 or horizontal in (0xFF08, 0xFF09, 0xFF5F, 0xFF60), (
                 f'{label}: not turned'
+            )
+    for target, horizontal, kind in FORMS:
+        side = side_of(horizontal)
+        if side:
+            cy = (box(cmap[target] if target else vert[cmap[horizontal]])[1] + box(
+                cmap[target] if target else vert[cmap[horizontal]]
+            )[3]) / 2
+            assert (cy < cell_mid) == (side == 'open'), (
+                f'U+{horizontal:04X}: {side}ing mark is on the wrong end of its cell'
             )
     for horizontal, target in ALIASES.items():
         assert horizontal in cmap, f'U+{horizontal:04X} is missing'
@@ -333,6 +440,18 @@ def check(path):
         assert cmap[quote] != cmap[look], f'U+{quote:04X} still shares the glyph of U+{look:04X}'
         # Horizontal text keeps the old look.
         assert glyf[cmap[quote]].coordinates == glyf[cmap[look]].coordinates
+    for cp in [*HOLLOW, *DOUBLE]:
+        glyph = glyf[cmap[cp]]
+        assert glyph.numberOfContours >= 2, f'U+{cp:04X}: white bracket has one line only'
+        assert font['hmtx'][cmap[cp]][1] == glyph.xMin, f'U+{cp:04X}: lsb differs from xMin'
+        assert glyph.xMin >= 0 and glyph.xMax <= font['hmtx'][cmap[cp]][0], (
+            f'U+{cp:04X}: white bracket sticks out of its advance'
+        )
+    for target, (horizontal, single) in STACKED.items():
+        stacked, one = glyf[cmap[target]], glyf[vert[cmap[single]]]
+        assert stacked.numberOfContours == 2 * one.numberOfContours, (
+            f'U+{horizontal:04X} is not two U+{single:04X}'
+        )
     for cp in DOTS:
         name = cmap[cp]
         x0, y0, x1, y1 = box(name)
