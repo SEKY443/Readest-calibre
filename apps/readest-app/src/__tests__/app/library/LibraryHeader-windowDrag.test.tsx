@@ -124,8 +124,9 @@ describe('LibraryHeader search bar', () => {
   afterEach(() => cleanup());
 
   it('has no import or Calibre buttons inside the search bar', () => {
-    const { queryByRole } = renderHeader(false);
+    const { container, queryByRole } = renderHeader(false);
     expect(queryByRole('button', { name: 'Import Books' })).toBeNull();
     expect(queryByRole('button', { name: 'Calibre' })).toBeNull();
+    expect(container.querySelector('span[class*="w-[0.5px]"]')).toBeNull();
   });
 });

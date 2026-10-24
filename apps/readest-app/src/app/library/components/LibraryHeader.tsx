@@ -186,7 +186,6 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
             )}
             {searchTarget !== 'text' && (
               <>
-                <span className='bg-base-content/50 mx-2 h-4 w-[0.5px]'></span>
                 {isMobile ? null : (
                   <button
                     onClick={onToggleSelectMode}
