@@ -86,6 +86,7 @@ import { BackupWindow } from './components/BackupWindow';
 import { CacheManagerWindow } from './components/CacheManagerWindow';
 import { useDragDropImport } from './hooks/useDragDropImport';
 import { useBookUILanguage } from '@/hooks/useBookUILanguage';
+import { useCalibreLibrarySync } from '@/hooks/useCalibreLibrarySync';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { Toast } from '@/components/Toast';
 import { createBookGroups, findGroupById, getBreadcrumbs } from './utils/libraryUtils';
@@ -321,6 +322,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   useOpenLaunchLinks();
   useHomeScreenWidgets();
   useBookUILanguage(libraryBooks.find((b) => b.hash === settings.lastOpenBooks?.[0]));
+  useCalibreLibrarySync();
 
   const { isDragging } = useDragDropImport();
 

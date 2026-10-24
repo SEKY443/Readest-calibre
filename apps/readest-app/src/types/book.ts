@@ -96,6 +96,21 @@ export interface ImportBookOptions {
   lookupIndex?: BookLookupIndex;
 }
 
+/** Where a book came from in a Calibre library, so it can be downloaded on demand. */
+export interface CalibreBookRef {
+  /** Identifies the library (see calibreLibraryKey). */
+  libraryKey: string;
+  /** The book's id in Calibre's database. */
+  id: number;
+  /** Folder in the library: `Author/Title (id)`. */
+  path: string;
+  /** Format tag (EPUB, PDF, …) and file stem of the file to download. */
+  format: string;
+  fileName: string;
+  /** Calibre's last-modified stamp, to notice metadata changes. */
+  lastModified?: string;
+}
+
 export interface Book {
   // if Book is a remote book we just lazy load the book content via url
   url?: string;
@@ -176,6 +191,9 @@ export interface Book {
   // (audio tracks, or an ebook-only item's file). Device-local like
   // `downloadedAt`: the files exist only here, so it never syncs.
   absDownloadedAt?: number | null;
+
+  /** Set on books that come from a Calibre library; without a file they are download-on-open stubs. */
+  calibre?: CalibreBookRef;
 
   metadata?: BookMetadata;
   // Field-level LWW timestamp for the metadata group (title, author, tags,

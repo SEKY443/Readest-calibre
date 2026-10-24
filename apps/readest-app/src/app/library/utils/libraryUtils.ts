@@ -1034,6 +1034,13 @@ export const createGroupSorter =
     return compareSortValues(aValue, bValue, uiLanguage, sortBy);
   };
 
+/**
+ * The books the shelf shows: live ones, or only those whose file is on this
+ * device (Calibre books not downloaded yet are the ones left out).
+ */
+export const getVisibleLibraryBooks = (books: Book[], onlyDownloaded: boolean): Book[] =>
+  books.filter((book) => !book.deletedAt && (!onlyDownloaded || !!book.downloadedAt));
+
 export type BookContextMenuItemId =
   | 'select'
   | 'group'

@@ -535,6 +535,8 @@ export interface SystemSettings {
   libraryGroupBy: LibraryGroupByType;
   libraryCoverFit: LibraryCoverFitType;
   libraryAutoColumns: boolean;
+  /** Hide Calibre books that are not downloaded to this device yet. */
+  libraryOnlyDownloaded?: boolean;
   libraryColumns: number;
   librarySkeuomorphicCovers: boolean;
   /**

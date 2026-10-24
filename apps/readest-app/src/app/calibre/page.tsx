@@ -14,19 +14,15 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { Toast } from '@/components/Toast';
 import { CachedImage } from '@/components/CachedImage';
-import { getFileExtFromMimeType } from '@/libs/document';
 import { ImportError } from '@/services/errors';
-import { applyOPDSMetadata, getOPDSBookMetadata } from '@/services/opds/metadata';
 import { buildCalibreSource } from '@/services/calibre/buildCalibreSource';
 import type { CalibreSource } from '@/services/calibre/calibreSource';
 import { calibreLibraryKey, isCalibreConfigured } from '@/services/calibre/calibreSettings';
-import {
-  calibreBookToPublication,
-  loadCalibreBooks,
-  type CalibreBook,
-} from '@/services/calibre/calibreLibrary';
+import { calibreBookToPublication, type CalibreBook } from '@/services/calibre/calibreLibrary';
+import { loadCalibreLibrary } from '@/services/calibre/calibreDatabase';
+import { buildCalibreStub, calibreStubHash } from '@/services/calibre/calibreLibrarySync';
+import { importCalibreBook } from '@/services/calibre/importCalibreBook';
 import { getHorizontalInsetStyle } from '@/utils/insets';
-import { uniqueId } from '@/utils/misc';
 import { md5 } from '@/utils/md5';
 import CalibreForm from '@/components/settings/integrations/CalibreForm';
 import { PublicationView } from '../opds/components/PublicationView';
@@ -77,26 +73,7 @@ export default function CalibrePage() {
         if (!source) throw new Error(_('Sign in again in Settings → Calibre.'));
         sourceRef.current = source;
 
-        const dbPath = await appService.resolveFilePath(`calibre_${libraryKey}.db`, 'Cache');
-        const remoteStamp = await source.dbStamp();
-        const stampPath = `calibre_${libraryKey}.stamp`;
-        const stamp = await appService
-          .readFile(stampPath, 'Cache', 'text')
-          .then((text) => String(text))
-          .catch(() => '');
-        if (!(await appService.exists(dbPath, 'None')) || stamp !== remoteStamp) {
-          await source.downloadDb(dbPath);
-          await appService.writeFile(stampPath, 'Cache', remoteStamp);
-        }
-
-        const { NativeDatabaseService } = await import('@/services/database/nativeDatabaseService');
-        const db = await NativeDatabaseService.open(`sqlite:${dbPath}`);
-        let loaded: CalibreBook[];
-        try {
-          loaded = await loadCalibreBooks(db);
-        } finally {
-          await db.close();
-        }
+        const loaded = await loadCalibreLibrary({ appService, source, libraryKey });
         if (cancelled) return;
         booksById.current = new Map(loaded.map((b) => [b.id, b]));
         setBooks(loaded);
@@ -171,34 +148,30 @@ export default function CalibrePage() {
     ) => {
       const source = sourceRef.current;
       if (!appService || !libraryLoaded || !source || !selected) return;
-      const ext = getFileExtFromMimeType(type);
-      const dst = await appService.resolveFilePath(`${uniqueId()}${ext ? `.${ext}` : ''}`, 'Cache');
-      await source.downloadFile(
-        decodeURIComponent(href.slice(FILE_PREFIX.length)),
-        dst,
-        onProgress,
-      );
       const { library, setLibrary } = useLibraryStore.getState();
+      // The library's own row for this book if it has one, so its group carries over.
+      const stub =
+        library.find((b) => b.hash === calibreStubHash(libraryKey, selected.id)) ??
+        buildCalibreStub(selected, libraryKey, Date.now());
+      if (!stub) throw new ImportError(new Error('No supported format'));
       try {
-        const book = await appService.importBook(dst, library);
-        if (!book) return book;
-        // Calibre's curated record wins over what the file embeds, series included.
-        const publication = calibreBookToPublication(selected, { acquisitions: [] });
-        applyOPDSMetadata(book, {
-          ...getOPDSBookMetadata(publication),
-          ...(selected.series
-            ? { series: selected.series, seriesIndex: selected.seriesIndex }
-            : {}),
+        const book = await importCalibreBook({
+          appService,
+          source,
+          stub,
+          ref: decodeURIComponent(href.slice(FILE_PREFIX.length)),
+          mimeType: type,
+          library,
+          onProgress,
         });
-        setLibrary(library);
-        appService.saveLibraryBooks(library);
+        setLibrary([...library]);
         return book;
       } catch (importError) {
         console.error('Calibre: import failed', importError);
         throw new ImportError(importError);
       }
     },
-    [appService, libraryLoaded, selected],
+    [appService, libraryLoaded, selected, libraryKey],
   );
 
   const publication = useMemo(

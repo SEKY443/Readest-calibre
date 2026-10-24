@@ -18,6 +18,8 @@ import NumberInput from '@/components/settings/NumberInput';
 import MenuItem from '@/components/MenuItem';
 import Menu from '@/components/Menu';
 import { ensureLibraryGroupByType } from '../utils/libraryUtils';
+import { isCalibreSupported } from '@/services/calibre/calibreDriveConnect';
+import { isCalibreConfigured } from '@/services/calibre/calibreSettings';
 
 interface ViewMenuProps {
   setIsDropdownOpen?: (isOpen: boolean) => void;
@@ -188,6 +190,20 @@ const ViewMenu: React.FC<ViewMenuProps> = ({ setIsDropdownOpen }) => {
           transient
         />
       ))}
+
+      {isCalibreSupported() && isCalibreConfigured(settings.calibre) && (
+        <>
+          <hr aria-hidden='true' className='border-base-200 my-1' />
+          <MenuItem
+            label={_('Downloaded Only')}
+            buttonClass='min-h-8 py-1!'
+            toggled={!!settings.libraryOnlyDownloaded}
+            onClick={() =>
+              saveSysSettings(envConfig, 'libraryOnlyDownloaded', !settings.libraryOnlyDownloaded)
+            }
+          />
+        </>
+      )}
 
       {/* Columns */}
       <hr aria-hidden='true' className='border-base-200 my-1' />

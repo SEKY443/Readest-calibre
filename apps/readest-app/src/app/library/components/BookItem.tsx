@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { useState } from 'react';
-import { MdCheckCircle, MdCheckCircleOutline } from 'react-icons/md';
+import { MdCheck, MdCheckCircle, MdCheckCircleOutline } from 'react-icons/md';
 import { LiaHeadphonesSolid, LiaInfoCircleSolid } from 'react-icons/lia';
 
 import { Book } from '@/types/book';
@@ -129,6 +129,16 @@ const BookItem: React.FC<BookItemProps> = ({
           imageClassName={clsx('shadow-md', showSpine ? 'rounded-none' : 'rounded-sm')}
           onAspectRatioChange={setCoverAspect}
         />
+        {book.calibre && !!book.downloadedAt && (
+          <span
+            role='img'
+            aria-label={_('Downloaded')}
+            title={_('Downloaded')}
+            className='eink-bordered bg-base-100/90 text-base-content absolute start-1 top-1 flex h-4 w-4 items-center justify-center rounded-full shadow-sm'
+          >
+            <MdCheck size={12} />
+          </span>
+        )}
         {seriesIndex !== undefined && (
           <span className='eink-bordered bg-base-100/90 text-base-content absolute end-1 top-1 rounded-sm px-1 text-[10px] font-semibold leading-4 shadow-sm'>
             #{seriesIndex}

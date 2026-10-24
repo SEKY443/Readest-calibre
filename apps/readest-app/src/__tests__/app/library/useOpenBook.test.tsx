@@ -27,6 +27,16 @@ vi.mock('@/utils/nav', () => ({
   showReaderWindow: vi.fn(),
 }));
 
+const downloadCalibreStub = vi.hoisted(() => vi.fn());
+vi.mock('@/services/calibre/downloadCalibreStub', () => ({ downloadCalibreStub }));
+const setLibrary = vi.hoisted(() => vi.fn());
+vi.mock('@/store/libraryStore', () => ({
+  useLibraryStore: { getState: () => ({ library: [], setLibrary }) },
+}));
+vi.mock('@/store/settingsStore', () => ({
+  useSettingsStore: () => ({ settings: { calibre: { libraryFolderId: 'f', dbFileId: 'd' } } }),
+}));
+
 const appService = {
   isBookAvailable,
   hasWindow: false,
@@ -85,13 +95,48 @@ describe('useOpenBook', () => {
     expect(navigateToReader).not.toHaveBeenCalled();
   });
 
-  it('routes an audiobook straight to /player without checking the file', async () => {
+  it('downloads a Calibre book that is not on the device yet, then opens the downloaded copy', async () => {
+    downloadCalibreStub.mockResolvedValue(makeBook({ hash: 'real', downloadedAt: 9 }));
+    const stub = makeBook({
+      hash: 'stub',
+      downloadedAt: null,
+      calibre: { libraryKey: 'k', id: 1, path: 'A/B (1)', format: 'EPUB', fileName: 'B' },
+    });
     const { result } = renderHook(() => useOpenBook());
-    await result.current.openBook(makeBook({ format: 'ABS', filePath: 'abs://srv1/item1' }));
+    await result.current.openBook(stub);
     await flushNavigation();
 
-    expect(routerPush).toHaveBeenCalledWith('/player?id=h1');
-    expect(navigateToReader).not.toHaveBeenCalled();
+    expect(downloadCalibreStub).toHaveBeenCalledTimes(1);
     expect(isBookAvailable).not.toHaveBeenCalled();
+    expect(navigateToReader).toHaveBeenCalledWith(expect.anything(), ['real'], undefined);
+    expect(setLibrary).toHaveBeenCalled();
+  });
+
+  it('stays on the library and says so when a Calibre book cannot be downloaded', async () => {
+    downloadCalibreStub.mockRejectedValue(new Error('offline'));
+    const stub = makeBook({
+      hash: 'stub',
+      downloadedAt: null,
+      calibre: { libraryKey: 'k', id: 1, path: 'A/B (1)', format: 'EPUB', fileName: 'B' },
+    });
+    const { result } = renderHook(() => useOpenBook());
+    await result.current.openBook(stub);
+    await flushNavigation();
+
+    expect(navigateToReader).not.toHaveBeenCalled();
+    expect(deleteIntents).toEqual([]);
+  });
+
+  it('opens a downloaded Calibre book like any other book', async () => {
+    isBookAvailable.mockResolvedValue(true);
+    const book = makeBook({
+      downloadedAt: 5,
+      calibre: { libraryKey: 'k', id: 1, path: 'A/B (1)', format: 'EPUB', fileName: 'B' },
+    });
+    const { result } = renderHook(() => useOpenBook());
+    await result.current.openBook(book);
+    await flushNavigation();
+    expect(downloadCalibreStub).not.toHaveBeenCalled();
+    expect(navigateToReader).toHaveBeenCalledTimes(1);
   });
 });

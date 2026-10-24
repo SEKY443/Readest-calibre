@@ -24,6 +24,7 @@ import {
   createBookSorter,
   ensureLibraryGroupByType,
   expandBookshelfSelection,
+  getVisibleLibraryBooks,
   getCommonGroupName,
   findSelectedManualGroup,
   resolveCurrentShelfBooks,
@@ -58,6 +59,7 @@ import GroupingModal from './GroupingModal';
 import TaggingModal from './TaggingModal';
 import SetStatusAlert from './SetStatusAlert';
 import { useOpenBook } from '../hooks/useOpenBook';
+import { isCalibreStub } from '@/services/calibre/calibreLibrarySync';
 import LibrarySearchResults from './LibrarySearchResults';
 
 export interface ContentSearchRequest {
@@ -225,9 +227,10 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     [router, searchParams],
   );
 
+  const onlyDownloaded = !!settings.libraryOnlyDownloaded;
   const visibleBooks = useMemo(
-    () => libraryBooks.filter((book) => !book.deletedAt),
-    [libraryBooks],
+    () => getVisibleLibraryBooks(libraryBooks, onlyDownloaded),
+    [libraryBooks, onlyDownloaded],
   );
 
   const filteredBooks = useMemo(() => {
@@ -415,21 +418,22 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     [toggleSelectedBook, setSelectedBooks],
   );
 
-  const openSelectedBooks = () => {
+  const openSelectedBooks = async () => {
     handleSetSelectMode(false);
-    const { audiobookHash, readerIds, droppedAudiobooks } = splitLibraryOpenIds(
-      getSelectedBooks(),
-      (hash) => libraryBooks.find((book) => book.hash === hash),
+    const { readerIds: selectedIds } = splitLibraryOpenIds(getSelectedBooks(), (hash) =>
+      libraryBooks.find((book) => book.hash === hash),
     );
-    if (audiobookHash) {
-      router.push(`/player?id=${audiobookHash}`);
-      return;
-    }
-    if (droppedAudiobooks) {
-      eventDispatcher.dispatch('toast', {
-        message: _('Audiobooks open in the player'),
-        type: 'info',
-      });
+    // Calibre books not on the device yet are downloaded first; their downloaded
+    // copies carry their own hashes.
+    const readerIds: string[] = [];
+    for (const id of selectedIds) {
+      const book = libraryBooks.find((b) => b.hash === id);
+      if (book && isCalibreStub(book)) {
+        const downloaded = await downloadStub(book);
+        if (downloaded) readerIds.push(downloaded.hash);
+      } else {
+        readerIds.push(id);
+      }
     }
     if (readerIds.length === 0) return;
     if (appService?.hasWindow && settings.openBookInNewWindow) {
@@ -775,7 +779,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({
 
   const selectedBooks = getSelectedBooks();
 
-  const { openBook } = useOpenBook();
+  const { openBook, downloadStub } = useOpenBook();
   const openSearchResult = useCallback(
     (book: Book, cfi: string) => openBook(book, cfi, { highlightSearchResult: true }),
     [openBook],
