@@ -20,8 +20,7 @@
 @custom-variant hover (&:hover);
 
 @theme {
-  /* Brother Deluxe has no CJK glyphs, so Chinese falls through to Huiwen Mincho. */
-  --font-sans: 'Brother Deluxe 1350', 'HuiwenMincho-S2T-v2', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'HuiwenMincho-S2T-v2', ui-sans-serif, system-ui, sans-serif;
 
   /* Tailwind 4 replaced the default palette with wider-gamut oklch values, so
      every `*-green-500`-style accent shifted (more vivid on P3 displays). Pin

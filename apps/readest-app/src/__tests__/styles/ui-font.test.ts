@@ -5,10 +5,11 @@ import { describe, expect, it } from 'vitest';
 const css = readFileSync(join(__dirname, '../../styles/globals.css'), 'utf8');
 
 describe('app UI font', () => {
-  it('uses Brother Deluxe for Latin text and Huiwen Mincho for the rest, ahead of system fonts', () => {
+  it('uses Huiwen Mincho first, ahead of system fonts, and leaves Brother Deluxe out', () => {
     const stack = /--font-sans:\s*([^;]+);/.exec(css)![1]!;
     const families = stack.split(',').map((f) => f.trim().replace(/['"]/g, ''));
-    expect(families.slice(0, 2)).toEqual(['Brother Deluxe 1350', 'HuiwenMincho-S2T-v2']);
+    expect(families[0]).toBe('HuiwenMincho-S2T-v2');
+    expect(families).not.toContain('Brother Deluxe 1350');
     expect(families).toContain('system-ui');
   });
 

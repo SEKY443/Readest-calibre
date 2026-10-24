@@ -607,7 +607,6 @@ export const SYSTEM_SETTINGS_VERSION = 1;
 
 export const SERIF_FONTS = [
   'HuiwenMincho-S2T-v2',
-  'Brother Deluxe 1350',
   'Bitter',
   'Literata',
   'Merriweather',
@@ -635,6 +634,7 @@ export const CJK_SANS_SERIF_FONTS = ['Noto Sans SC', 'Noto Sans TC'];
 export const SANS_SERIF_FONTS = ['Roboto', 'Noto Sans', 'Open Sans', 'PT Sans', 'Helvetica'];
 
 export const MONOSPACE_FONTS = [
+  'Brother Deluxe 1350',
   'Fira Code',
   'Consolas',
   'Courier New',
