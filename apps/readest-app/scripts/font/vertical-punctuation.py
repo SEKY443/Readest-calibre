@@ -12,9 +12,14 @@ horizontal characters for them. Horizontal text is untouched: `vert` only applie
 in vertical writing mode. Placement follows mainland vertical typesetting:
 
   * ， 、 。 ： ； ！ ？ sit right of center, below the previous character,
-  * dashes, ellipsis and the single angle brackets are centered,
+  * dashes, ellipsis, wave dashes, hyphens and the single angle brackets are centered,
   * brackets are turned 90 degrees clockwise,
-  * curly double quotes show as 『』, single quotes as 「」.
+  * curly double quotes show as 『』, single quotes as 「」,
+  * every vertical form is one em wide, so shrinking a mark never shrinks its cell,
+  * the middle dot · (U+00B7) and ‧ (U+2027) are full-width with the dot centered in
+    the cell. This also changes horizontal text, where · is otherwise a narrow
+    Latin-style dot, and it must: a lone · in vertical text is turned sideways, so
+    no vert rule can reach it.
 
 Usage (needs `fonttools` and `brotli`):
   vertical-punctuation.py build SOURCE.ttf OUT.woff2
@@ -70,7 +75,21 @@ FORMS = [
     (0xFE44, 0x300F, TURN),  # ﹄ 』
     (0xFE47, 0xFF3B, TURN),  # ﹇ ［
     (0xFE48, 0xFF3D, TURN),  # ﹈ ］
+    # No Unicode vertical form exists for these; the vertical glyph is `<name>.vert`.
+    (None, 0x301C, TURN_CENTER),  # 〜
+    (None, 0xFF5E, TURN_CENTER),  # ～
+    (None, 0xFF0D, TURN_CENTER),  # －
+    (None, 0x2010, TURN_CENTER),  # ‐
+    (None, 0x2016, TURN_CENTER),  # ‖
+    (None, 0x3018, TURN),  # 〘
+    (None, 0x3019, TURN),  # 〙
+    (None, 0xFF5F, TURN),  # ｟
+    (None, 0xFF60, TURN),  # ｠
+    (None, 0xFF61, CORNER),  # ｡
+    (None, 0xFF64, CORNER),  # ､
 ]
+# Horizontal character -> vertical form of another character that looks the same.
+ALIASES = {0x2015: 0xFE31, 0x22EF: 0xFE19}  # ― as ︱, ⋯ as ︙
 # Curly quote -> vertical form it is shown as (Chinese vertical books use 『』 for
 # double quotes and 「」 for single quotes).
 QUOTES = {0x201C: 0xFE43, 0x201D: 0xFE44, 0x2018: 0xFE41, 0x2019: 0xFE42}
@@ -81,6 +100,9 @@ QUOTE_LOOKS = {0x201C: 0x300C, 0x201D: 0x300D, 0x2018: 0x300E, 0x2019: 0x300F}
 SCALE, CORNER_X, CORNER_Y = 0.8, 0.72, 0.76  # em from the left, share of the cell height
 RIGHT_SCALE, RIGHT_X, RIGHT_Y = 0.85, 0.66, 0.64
 FEATURES = ('vert', 'vrt2')
+# Middle dots made full-width and centered; the outline is the font's own U+30FB.
+DOTS = [0x00B7, 0x2027]
+DOT_SOURCE = 0x30FB
 
 
 def cell(font):
@@ -143,7 +165,9 @@ def put_glyph(font, name, source, matrix):
     font['glyf'][name] = glyph
     glyph.recalcBounds(font['glyf'])
     # The rasterizer shifts an outline by (xMin - lsb): keep them equal.
-    font['hmtx'][name] = (font['hmtx'][source][0], glyph.xMin)
+    # Browsers center an upright glyph in a vertical column by its advance, so the
+    # advance must be the full em the outline was placed in (〈〉 are half-width).
+    font['hmtx'][name] = (font['head'].unitsPerEm, glyph.xMin)
 
 
 def set_cmap(font, cp, name):
@@ -157,13 +181,31 @@ def build(source, out):
     cmap = dict(font.getBestCmap())
     mapping = {}
 
+    # ⋯ is missing: make it from … , raised to the middle of the line.
+    bottom, height = cell(font)
+    ellipsis = cmap[0x2026]
+    put_glyph(
+        font,
+        'uni22EF',
+        ellipsis,
+        shift_to(
+            (1, 0, 0, 1, 0, 0), ink(font, ellipsis), font['head'].unitsPerEm / 2, bottom + height / 2
+        ),
+    )
+    set_cmap(font, 0x22EF, 'uni22EF')
+    cmap[0x22EF] = 'uni22EF'
+
     for target, horizontal, kind in FORMS:
         if horizontal not in cmap:
             continue
-        name = f'uni{target:04X}'
+        name = f'uni{target:04X}' if target else f'{cmap[horizontal]}.vert'
         put_glyph(font, name, cmap[horizontal], placement(font, cmap[horizontal], kind))
-        set_cmap(font, target, name)
+        if target:
+            set_cmap(font, target, name)
         mapping[cmap[horizontal]] = name
+    for horizontal, target in ALIASES.items():
+        if horizontal in cmap:
+            mapping[cmap[horizontal]] = f'uni{target:04X}'
 
     # The font draws “ ” ‘ ’ with the glyphs of 「 」 『 』. Give the quotes glyphs of
     # their own (horizontal text keeps looking the same), then show them as vertical
@@ -177,6 +219,17 @@ def build(source, out):
         font['hmtx'][own] = font['hmtx'][cmap[quote]]
         set_cmap(font, quote, own)
         mapping[own] = name
+
+    # Full-width middle dots, centered in the cell.
+    bottom, height = cell(font)
+    dot = cmap[DOT_SOURCE]
+    for cp in DOTS:
+        name = cmap.get(cp, f'uni{cp:04X}')
+        matrix = shift_to(
+            (1, 0, 0, 1, 0, 0), ink(font, dot), font['head'].unitsPerEm / 2, bottom + height / 2
+        )
+        put_glyph(font, name, dot, matrix)
+        set_cmap(font, cp, name)
 
     font['maxp'].numGlyphs = len(font.getGlyphOrder())
 
@@ -242,30 +295,36 @@ def check(path):
         glyph.recalcBounds(glyf)
         assert glyph.numberOfContours != 0, f'{name} is empty'
         assert font['hmtx'][name][1] == glyph.xMin, f'{name}: lsb differs from xMin'
+        assert font['hmtx'][name][0] == upm, f'{name}: advance is not one em'
         return glyph.xMin, glyph.yMin, glyph.xMax, glyph.yMax
 
     for target, horizontal, kind in FORMS:
-        assert target in cmap, f'U+{target:04X} is missing'
-        name = cmap[target]
+        if target:
+            assert target in cmap, f'U+{target:04X} is missing'
+        assert horizontal in cmap, f'U+{horizontal:04X} is missing'
+        name = cmap[target] if target else vert.get(cmap[horizontal])
+        assert name, f'U+{horizontal:04X} has no vertical form'
         x0, y0, x1, y1 = box(name)
-        assert vert.get(cmap[horizontal]) == name, (
-            f'U+{horizontal:04X} is not mapped to U+{target:04X}'
-        )
+        assert vert.get(cmap[horizontal]) == name, f'U+{horizontal:04X} is not mapped to {name}'
+        label = f'U+{target or horizontal:04X}'
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         if kind == CORNER:
-            assert cx > 0.6 * upm and cy > cell_mid + 0.1 * height, (
-                f'U+{target:04X}: not upper-right'
-            )
+            assert cx > 0.6 * upm and cy > cell_mid + 0.1 * height, f'{label}: not upper-right'
         elif kind == RIGHT:
-            assert cx > 0.58 * upm and cy > cell_mid, f'U+{target:04X}: not right of center'
+            assert cx > 0.58 * upm and cy > cell_mid, f'{label}: not right of center'
         elif kind == TURN_CENTER:
-            assert abs(cx - upm / 2) < 0.03 * upm, f'U+{target:04X}: not centered across'
-            assert abs(cy - cell_mid) < 0.03 * upm, f'U+{target:04X}: not centered along'
+            assert abs(cx - upm / 2) < 0.03 * upm, f'{label}: not centered across'
+            assert abs(cy - cell_mid) < 0.03 * upm, f'{label}: not centered along'
         else:
             # Parentheses are tall arcs even after turning; everything else is wider than tall.
-            assert x1 - x0 > y1 - y0 or horizontal in (0xFF08, 0xFF09), (
-                f'U+{target:04X}: not turned'
+            assert x1 - x0 > y1 - y0 or horizontal in (0xFF08, 0xFF09, 0xFF5F, 0xFF60), (
+                f'{label}: not turned'
             )
+    for horizontal, target in ALIASES.items():
+        assert horizontal in cmap, f'U+{horizontal:04X} is missing'
+        assert vert.get(cmap[horizontal]) == cmap[target], (
+            f'U+{horizontal:04X} is not shown as U+{target:04X}'
+        )
     for quote, target in QUOTES.items():
         assert vert.get(cmap[quote]) == cmap[target], (
             f'U+{quote:04X} is not shown as U+{target:04X}'
@@ -274,6 +333,11 @@ def check(path):
         assert cmap[quote] != cmap[look], f'U+{quote:04X} still shares the glyph of U+{look:04X}'
         # Horizontal text keeps the old look.
         assert glyf[cmap[quote]].coordinates == glyf[cmap[look]].coordinates
+    for cp in DOTS:
+        name = cmap[cp]
+        x0, y0, x1, y1 = box(name)
+        assert abs((x0 + x1) / 2 - upm / 2) < 0.02 * upm, f'U+{cp:04X}: dot is not centered across'
+        assert abs((y0 + y1) / 2 - cell_mid) < 0.02 * upm, f'U+{cp:04X}: dot is not centered along'
     print('ok')
 
 
