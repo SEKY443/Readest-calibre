@@ -275,6 +275,21 @@ export interface GoogleDriveSettings {
 }
 
 /**
+ * Calibre library browsed read-only from Google Drive. Separate from
+ * {@link GoogleDriveSettings}: it uses its own sign-in (read-only Drive scope)
+ * and never syncs. The OAuth token lives in the OS keychain.
+ */
+export interface CalibreDriveSettings {
+  /** Connected account's email (or display name), shown in the settings UI. */
+  accountLabel?: string;
+  /** Drive id and display name of the folder that holds `metadata.db`. */
+  libraryFolderId?: string;
+  libraryName?: string;
+  /** Drive id of `metadata.db`. */
+  dbFileId?: string;
+}
+
+/**
  * S3-compatible object-store file-sync settings — the third file-sync
  * backend alongside {@link WebDAVSettings} and {@link GoogleDriveSettings},
  * sharing the same engine, sub-toggles, and strategy vocabulary. Covers any
@@ -593,6 +608,7 @@ export interface SystemSettings {
   readestCloud?: ReadestCloudSettings;
   webdav: WebDAVSettings;
   googleDrive: GoogleDriveSettings;
+  calibreDrive: CalibreDriveSettings;
   s3: S3Settings;
   onedrive: OneDriveSettings;
   icloud: ICloudSettings;

@@ -241,6 +241,10 @@ describe('sanitizeSettingsForBackup - blacklist', () => {
     expect(BACKUP_SETTINGS_BLACKLIST).toContain('icloud.lastSyncedAt');
     expect(BACKUP_SETTINGS_BLACKLIST).toContain('icloud.providerSelectedAt');
   });
+
+  it('blacklists the Calibre Drive connection, whose token is device-local', () => {
+    expect(BACKUP_SETTINGS_BLACKLIST).toContain('calibreDrive');
+  });
 });
 
 describe('sanitizeSettingsForBackup - credentials', () => {
