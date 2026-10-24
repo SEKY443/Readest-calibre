@@ -20,7 +20,8 @@
 @custom-variant hover (&:hover);
 
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  /* Brother Deluxe has no CJK glyphs, so Chinese falls through to Huiwen Mincho. */
+  --font-sans: 'Brother Deluxe 1350', 'HuiwenMincho-S2T-v2', ui-sans-serif, system-ui, sans-serif;
 
   /* Tailwind 4 replaced the default palette with wider-gamut oklch values, so
      every `*-green-500`-style accent shifted (more vivid on P3 displays). Pin
@@ -218,18 +219,14 @@
 }
 
 @font-face {
-  font-family: 'Inter';
-  src: url('/fonts/InterVariable.woff2') format('woff2');
-  font-weight: 100 900;
-  font-style: normal;
+  font-family: 'Brother Deluxe 1350';
+  src: url('/fonts/BrotherDeluxe1350.woff2') format('woff2');
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Inter';
-  src: url('/fonts/InterVariable-Italic.woff2') format('woff2');
-  font-weight: 100 900;
-  font-style: italic;
+  font-family: 'HuiwenMincho-S2T-v2';
+  src: url('/fonts/HuiwenMincho-S2T-v2.woff2') format('woff2');
   font-display: swap;
 }
 
