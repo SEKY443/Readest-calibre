@@ -12,7 +12,7 @@ const IntegrationsPanel: React.FC = () => {
       <div className='mb-6 px-4'>
         <h2 className='mb-1.5 text-lg font-semibold tracking-tight'>{_('Calibre library')}</h2>
         <p className='text-base-content/70 leading-relaxed'>
-          {_('Browse a Calibre library stored in your Google Drive and download books.')}
+          {_('Browse a Calibre library on Google Drive or a WebDAV server and download books.')}
         </p>
       </div>
       {isCalibreSupported() ? (
