@@ -71,6 +71,23 @@ const getAdditionalCJKFontLinks = () => {
 `;
 };
 
+// Fonts shipped inside the app (public/fonts). Book documents are not served
+// from the app's own path, so the URL has to be absolute.
+const BUNDLED_FONTS = [
+  { family: 'HuiwenMincho-S2T-v2', file: 'HuiwenMincho-S2T-v2.woff2' },
+  { family: 'Brother Deluxe 1350', file: 'BrotherDeluxe1350.woff2' },
+];
+
+const getBundledFontFaces = () =>
+  BUNDLED_FONTS.map(
+    ({ family, file }) => `
+  @font-face {
+    font-family: "${family}";
+    font-display: swap;
+    src: url("${window.location.origin}/fonts/${file}") format("woff2");
+  }`,
+  ).join('\n');
+
 const getAdditionalCJKFontFaces = () => `
   @font-face {
     font-family: "FangSong";
@@ -121,10 +138,10 @@ export const mountAdditionalFonts = async (document: Document, isCJK = false) =>
 
   // Mount font stylesheets and @font-face rules
   let links = getAdditionalBasicFontLinks();
-  let fontFaces = '';
+  let fontFaces = getBundledFontFaces();
 
   if (mountCJKFonts) {
-    fontFaces = getAdditionalCJKFontFaces();
+    fontFaces = `${fontFaces}\n${getAdditionalCJKFontFaces()}`;
     links = `${links}\n${getAdditionalCJKFontLinks()}`;
   }
 

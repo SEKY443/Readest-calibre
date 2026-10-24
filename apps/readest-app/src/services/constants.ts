@@ -356,11 +356,11 @@ export const DEFAULT_MOBILE_READSETTINGS: Partial<ReadSettings> = {
 };
 
 export const DEFAULT_BOOK_FONT: BookFont = {
-  serifFont: 'Bitter',
+  serifFont: 'HuiwenMincho-S2T-v2',
   sansSerifFont: 'Roboto',
   monospaceFont: 'Consolas',
   defaultFont: 'Serif',
-  defaultCJKFont: 'LXGW WenKai GB Screen',
+  defaultCJKFont: 'HuiwenMincho-S2T-v2',
   defaultFontSize: 16,
   minimumFontSize: 8,
   fontWeight: 400,
@@ -612,6 +612,8 @@ export const DEFAULT_VIEW_SETTINGS_CONFIG: ViewSettingsConfig = {
 export const SYSTEM_SETTINGS_VERSION = 1;
 
 export const SERIF_FONTS = [
+  'HuiwenMincho-S2T-v2',
+  'Brother Deluxe 1350',
   'Bitter',
   'Literata',
   'Merriweather',
@@ -625,6 +627,7 @@ export const SERIF_FONTS = [
 export const NON_FREE_FONTS = ['Georgia', 'Times New Roman'];
 
 export const CJK_SERIF_FONTS = [
+  'HuiwenMincho-S2T-v2',
   _('LXGW WenKai GB Screen'),
   _('LXGW WenKai TC'),
   _('GuanKiapTsingKhai-T'),

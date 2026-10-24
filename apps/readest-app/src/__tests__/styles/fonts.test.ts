@@ -332,6 +332,20 @@ describe('mountAdditionalFonts', () => {
     expect(svgDoc.querySelector('style, link')).toBeNull();
   });
 
+  it('mounts the bundled fonts from the app origin, with or without CJK', async () => {
+    for (const isCJK of [false, true]) {
+      document.head.innerHTML = '';
+      await mountAdditionalFonts(document, isCJK);
+      const css = Array.from(document.head.querySelectorAll('style'))
+        .map((el) => el.textContent)
+        .join('\n');
+      expect(css).toContain('font-family: "HuiwenMincho-S2T-v2"');
+      expect(css).toContain('font-family: "Brother Deluxe 1350"');
+      expect(css).toContain(`${window.location.origin}/fonts/HuiwenMincho-S2T-v2.woff2`);
+      expect(css).toContain(`${window.location.origin}/fonts/BrotherDeluxe1350.woff2`);
+    }
+  });
+
   it('should mount basic Google Fonts link tags', async () => {
     await mountAdditionalFonts(document);
 
@@ -355,8 +369,11 @@ describe('mountAdditionalFonts', () => {
   it('should not mount CJK fonts when isCJK is false', async () => {
     await mountAdditionalFonts(document, false);
 
-    const styles = document.head.querySelectorAll('style');
-    expect(styles.length).toBe(0);
+    // Only the bundled fonts' @font-face is mounted, none of the CJK web fonts.
+    const css = Array.from(document.head.querySelectorAll('style'))
+      .map((el) => el.textContent)
+      .join('\n');
+    expect(css).not.toContain('FangSong');
 
     const links = document.head.querySelectorAll('link');
     const hrefs = Array.from(links).map((l) => l.getAttribute('href') || '');
