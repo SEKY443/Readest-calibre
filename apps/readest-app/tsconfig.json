@@ -38,8 +38,7 @@
     "raw-loader.d.ts",
     "pdfjs.d.ts",
     ".next/types/**/*.ts",
-    "scripts/**/*.ts",
-    "bench/**/*.ts"
+    "scripts/**/*.ts"
   ],
   "exclude": ["node_modules", "out"]
 }
