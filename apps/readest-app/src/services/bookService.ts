@@ -35,6 +35,7 @@ import { getAudiobookDirectory, isAudiobookFilePath } from '@/services/audiobook
 import { isAudiobook } from '@/utils/audiobook';
 import { tryNativeParseEpub } from '@/utils/tauriEpubBridge';
 import { tryNativeParseMobi } from '@/utils/tauriMobiBridge';
+import { assertMobiNotEncrypted } from '@/libs/mobiDrm';
 import { tryNativeParsePdf } from '@/utils/tauriPdfBridge';
 import { isPseStreamFileName, openPseStreamBook, parsePseStreamFileName } from './opds/pseStream';
 import { DEFAULT_BOOK_SEARCH_CONFIG, DEFAULT_FIXED_LAYOUT_VIEW_SETTINGS } from './constants';
@@ -640,6 +641,7 @@ export async function importBook(
               nativeFormat = 'EPUB' as BookFormat;
               nativeHash = nativeEpub.partialMd5;
             } else {
+              if (/\.(mobi|azw3?|prc)$/i.test(filename)) await assertMobiNotEncrypted(fileobj);
               const nativeMobi = await tryNativeParseMobi(file, fileobj);
               if (nativeMobi) {
                 nativeBookDoc = nativeMobi.bookDoc;

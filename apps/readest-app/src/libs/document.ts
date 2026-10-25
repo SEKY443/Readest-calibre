@@ -1,3 +1,4 @@
+import { assertMobiNotEncrypted } from './mobiDrm';
 import { BookFormat } from '@/types/book';
 import { Collection, Contributor, Identifier, LanguageMap } from '@/utils/book';
 import { configureZip } from '@/utils/zip';
@@ -648,6 +649,7 @@ export class DocumentLoader {
       } else if (await (await import('foliate-js/mobi.js')).isMOBI(this.file)) {
         const fflate = await import('foliate-js/vendor/fflate.js');
         const { MOBI } = await import('foliate-js/mobi.js');
+        await assertMobiNotEncrypted(this.file);
         book = await new MOBI({ unzlib: fflate.unzlibSync }).open(this.file);
         const ext = this.filename.split('.').pop()?.toLowerCase();
         switch (ext) {

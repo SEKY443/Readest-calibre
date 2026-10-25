@@ -1564,5 +1564,6 @@
   "Downloading {{title}}…": "正在下载《{{title}}》…",
   "Controls": "控制",
   "Disable Volume-Key Page Turning": "禁用音量键翻页",
-  "While Read Aloud is playing or paused, volume keys only change the volume": "朗读播放或暂停时，音量键只调节音量"
+  "While Read Aloud is playing or paused, volume keys only change the volume": "朗读播放或暂停时，音量键只调节音量",
+  "This book is protected by DRM and cannot be opened": "这本书受 DRM 保护，无法打开"
 }

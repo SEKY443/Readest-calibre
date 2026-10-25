@@ -19,6 +19,7 @@ const IMPORT_ERROR_MAP: [string, string][] = [
   ['No chapters detected', _('No chapters detected')],
   ['Failed to parse EPUB', _('Failed to parse the EPUB file')],
   ['Unsupported format', _('This book format is not supported')],
+  ['protected by DRM', _('This book is protected by DRM and cannot be opened')],
   // foliate's EPUB parser throws this for a ZIP with no book inside
   ['Failed to load container file', _('This book format is not supported')],
   ['Failed to open file', _('Failed to open the book file')],
