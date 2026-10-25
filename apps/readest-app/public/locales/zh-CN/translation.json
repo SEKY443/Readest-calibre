@@ -1565,5 +1565,6 @@
   "Controls": "控制",
   "Disable Volume-Key Page Turning": "禁用音量键翻页",
   "While Read Aloud is playing or paused, volume keys only change the volume": "朗读播放或暂停时，音量键只调节音量",
-  "This book is protected by DRM and cannot be opened": "这本书受 DRM 保护，无法打开"
+  "This book is protected by DRM and cannot be opened": "这本书受 DRM 保护，无法打开",
+  "Use https:// unless the server is on your home network": "除非服务器在家里的网络，否则请使用 https://"
 }

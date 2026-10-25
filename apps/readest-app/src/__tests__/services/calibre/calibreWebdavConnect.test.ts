@@ -92,4 +92,27 @@ describe('connectCalibreWebDAV', () => {
       ),
     ).rejects.toThrow(/http/);
   });
+
+  it('sends the password in the clear only on the home network', async () => {
+    const connect = (serverUrl: string) =>
+      connectCalibreWebDAV(
+        { ...values, serverUrl },
+        { createProvider: () => providerWithDb(true), setPassword: vi.fn(), appService },
+      );
+
+    for (const url of [
+      'http://192.168.1.20:8080',
+      'http://10.0.0.5/dav',
+      'http://172.20.1.1',
+      'http://localhost:8099',
+      'http://nas.local/dav',
+      'http://100.101.102.103',
+    ]) {
+      await expect(connect(url)).resolves.toMatchObject({ kind: 'webdav' });
+    }
+    for (const url of ['http://dav.example.com', 'http://8.8.8.8', 'http://172.32.0.1']) {
+      await expect(connect(url)).rejects.toThrow(/https/);
+    }
+    await expect(connect('https://dav.example.com')).resolves.toMatchObject({ kind: 'webdav' });
+  });
 });

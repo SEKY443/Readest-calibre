@@ -26,6 +26,25 @@ const storePassword = async (password: string) => {
   if (!res.success) throw new Error(res.error ?? 'Could not store the password securely');
 };
 
+/** Hosts reachable only from a home or private network, where a password over plain http stays inside it. */
+const isHomeNetworkHost = (serverUrl: string): boolean => {
+  let host: string;
+  try {
+    host = new URL(serverUrl).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  } catch {
+    return false;
+  }
+  return (
+    host === 'localhost' ||
+    host.endsWith('.local') ||
+    host === '::1' ||
+    /^(fc|fd|fe80)/.test(host) ||
+    /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(
+      host,
+    )
+  );
+};
+
 /**
  * Check that a WebDAV server holds a Calibre library at `libraryPath` and, only
  * then, keep the password in the keychain. Returns the settings to save; the
@@ -44,6 +63,9 @@ export const connectCalibreWebDAV = async (
   }
   if (!/^https?:\/\//i.test(serverUrl))
     throw new Error('The server URL must start with http(s)://');
+  if (/^http:/i.test(serverUrl) && !isHomeNetworkHost(serverUrl)) {
+    throw new Error('Use https:// unless the server is on your home network');
+  }
 
   const libraryPath = `/${folder}`;
   const provider = createProvider({

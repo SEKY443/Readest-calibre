@@ -74,6 +74,10 @@ const DriveSetup: React.FC = () => {
         kind: 'gdrive',
         accountLabel: accountLabel ?? _('Connected'),
       });
+      // The password of the WebDAV library this replaces has no use any more.
+      if (stored?.kind === 'webdav') {
+        await clearSecureItem({ key: CALIBRE_WEBDAV_PASSWORD_KEY }).catch(() => undefined);
+      }
       toast('info', _('Connected'));
     } catch (e) {
       console.warn('[calibre] connect failed', e);
@@ -168,10 +172,19 @@ const WebDAVSetup: React.FC = () => {
         { appService },
       );
       await saveSysSettings(envConfig, 'calibre', settings);
+      // Likewise the Google Drive sign-in, which holds a refresh token.
+      if (stored && stored.kind !== 'webdav' && stored.accountLabel) {
+        await runCalibreDriveDisconnect().catch(() => undefined);
+      }
       toast('info', _('Connected'));
     } catch (e) {
       console.warn('[calibre] WebDAV connect failed', e);
-      toast('error', _('Could not find metadata.db there. Check the address, login and folder.'));
+      toast(
+        'error',
+        e instanceof Error && e.message.startsWith('Use https')
+          ? _('Use https:// unless the server is on your home network')
+          : _('Could not find metadata.db there. Check the address, login and folder.'),
+      );
     } finally {
       setIsSaving(false);
     }
