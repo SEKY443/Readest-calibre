@@ -81,29 +81,6 @@ export const isCloudSyncAllowed = (plan: UserPlan, customizationPurchased: boole
   !CLOUD_SYNC_REQUIRES_PREMIUM || isCloudSyncInPlan(plan, customizationPurchased);
 
 /**
- * Plans that include the offline TTS audio cache — pre-downloading a book's
- * Read Aloud audio per chapter so it plays without a network: any paid plan
- * (Plus, Pro, and Lifetime `purchase`). Free users see the download row with a
- * Premium badge and an upgrade route instead of the per-chapter controls.
- */
-export const TTS_CACHE_PLANS: readonly UserPlan[] = ['plus', 'pro', 'purchase'];
-
-export const isTTSCacheInPlan = (plan: UserPlan, customizationPurchased: boolean): boolean =>
-  isCustomizationAllowed(plan, customizationPurchased);
-
-/**
- * Master switch for the offline-audio premium paywall, mirroring
- * {@link CLOUD_SYNC_REQUIRES_PREMIUM}. ON: pre-downloading TTS audio requires a
- * {@link TTS_CACHE_PLANS} plan. Flipping it off ungates every plan. The
- * automatic playback cache (audio kept as the user listens) is unaffected —
- * only the explicit download UI is gated.
- */
-export const TTS_CACHE_REQUIRES_PREMIUM = true;
-
-export const isTTSCacheAllowed = (plan: UserPlan, customizationPurchased: boolean): boolean =>
-  !TTS_CACHE_REQUIRES_PREMIUM || isTTSCacheInPlan(plan, customizationPurchased);
-
-/**
  * Offline Audiobookshelf downloads — storing an ABS audiobook's tracks or an
  * ebook-only item's file on the device so it plays and reads without a
  * network — are a premium feature ({@link isCustomizationAllowed}). Free users
@@ -198,13 +175,6 @@ export const isCustomTranslatorAllowed = (token: string | null | undefined): boo
     ? isCustomizationAllowed(getUserProfilePlan(token), getCustomizationPurchased(token))
     : isSelfHosted();
 
-/**
- * Custom TTS services (the user's own OpenAI-compatible speech endpoint) are
- * premium on the same terms as custom translators: requests go straight from
- * the device, so this is a client-side gate.
- */
-export const isCustomTTSAllowed = isCustomTranslatorAllowed;
-
 export const STORAGE_QUOTA_GRACE_BYTES = 10 * 1024 * 1024; // 10 MB grace
 
 export const getStoragePlanData = (token: string) => {
@@ -243,10 +213,6 @@ export const getTranslationQuota = (plan: UserPlan): number => {
 export const TTS_PLANS: readonly UserPlan[] = ['plus', 'pro'];
 
 export const isTTSInPlan = (plan: UserPlan): boolean => TTS_PLANS.includes(plan);
-
-/** A Readest Voice tier: Plus unlocks its voices, Pro unlocks both tiers. */
-export const isVoiceTierInPlan = (tier: 'plus' | 'pro', plan: UserPlan): boolean =>
-  tier === 'plus' ? isTTSInPlan(plan) : plan === 'pro';
 
 export const getTTSQuota = (plan: UserPlan): number => {
   const fixedQuota = parseInt(process.env['TTS_FIXED_QUOTA'] ?? '0');
