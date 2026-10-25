@@ -32,6 +32,7 @@ const toRef = (book: CalibreBook, libraryKey: string, format: CalibreFormat): Ca
   format: format.format,
   fileName: format.name,
   lastModified: book.lastModified,
+  hasCover: book.hasCover,
 });
 
 /** The metadata Calibre's record contributes to a library row (and to the book once downloaded). */
@@ -93,8 +94,12 @@ export const reconcileCalibreBooks = (
   const added: Book[] = [];
   const changed: Book[] = [];
   const removed: Book[] = [];
+  // Replacing is by position; looking it up with indexOf would scan the library each time.
+  const position = new Map(result.map((row, i) => [row, i]));
   const replace = (old: Book, next: Book) => {
-    result[result.indexOf(old)] = next;
+    const at = position.get(old)!;
+    result[at] = next;
+    position.set(next, at);
   };
 
   const seen = new Set<number>();

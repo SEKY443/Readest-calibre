@@ -109,6 +109,8 @@ export interface CalibreBookRef {
   fileName: string;
   /** Calibre's last-modified stamp, to notice metadata changes. */
   lastModified?: string;
+  /** Whether Calibre has a cover for the book; covers are not asked for when it has none. */
+  hasCover?: boolean;
   /** Set on a stub the sync removed (disconnected, other library, gone from Calibre), not one the user deleted. */
   removedBySync?: boolean;
 }

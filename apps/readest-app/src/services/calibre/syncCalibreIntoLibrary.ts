@@ -9,13 +9,17 @@ import type { CalibreBook } from './calibreLibrary';
 import type { CalibreSource } from './calibreSource';
 import { calibreLibraryKey, isCalibreConfigured } from './calibreSettings';
 
+/** Covers reported to the library at a time. */
+const COVER_BATCH = 25;
+
 interface SyncDeps {
   appService: AppService;
   calibre: CalibreSettings | undefined;
   /** Read at the moment of reconciling, so edits made while Calibre was read are kept. */
   getLibrary: () => Book[];
   setLibrary: (books: Book[]) => void;
-  setCoverThumbnail: (hash: string, url: string) => void;
+  /** Receives covers in batches. */
+  setCoverThumbnails: (entries: { hash: string; url: string }[]) => void;
   /** Overridable for tests. */
   buildSource?: (calibre: CalibreSettings, appService: AppService) => Promise<CalibreSource | null>;
   loadBooks?: (source: CalibreSource, libraryKey: string) => Promise<CalibreBook[]>;
@@ -38,7 +42,7 @@ export const syncCalibreIntoLibrary = async ({
   calibre,
   getLibrary,
   setLibrary,
-  setCoverThumbnail,
+  setCoverThumbnails,
   buildSource = buildCalibreSource,
   loadBooks,
   now = Date.now,
@@ -76,11 +80,23 @@ export const syncCalibreIntoLibrary = async ({
   }
 
   const needCovers = next.filter(
-    (book) => isCalibreStub(book) && !book.deletedAt && book.calibre!.libraryKey === libraryKey,
+    (book) =>
+      isCalibreStub(book) &&
+      !book.deletedAt &&
+      book.calibre!.libraryKey === libraryKey &&
+      book.calibre!.hasCover !== false,
   );
-  await prefetchCalibreCovers(appService, source, needCovers, (book, url) =>
-    setCoverThumbnail(book.hash, url),
-  );
+  // Each update re-renders the shelf, so covers are reported in batches.
+  let pending: { hash: string; url: string }[] = [];
+  const flush = () => {
+    if (pending.length) setCoverThumbnails(pending);
+    pending = [];
+  };
+  await prefetchCalibreCovers(appService, source, needCovers, (book, url) => {
+    pending.push({ hash: book.hash, url });
+    if (pending.length >= COVER_BATCH) flush();
+  });
+  flush();
 
   return { added: added.length, changed: changed.length, removed: removed.length };
 };

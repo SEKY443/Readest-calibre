@@ -36,8 +36,10 @@ export const useCalibreLibrarySync = () => {
       calibre,
       getLibrary: () => useLibraryStore.getState().library,
       setLibrary: (books) => useLibraryStore.getState().setLibrary(books),
-      setCoverThumbnail: (hash, url) =>
-        useLibraryStore.getState().setBookCoverThumbnail(hash, null, url),
+      setCoverThumbnails: (entries) =>
+        useLibraryStore
+          .getState()
+          .setBookCoverThumbnails(entries.map(({ hash, url }) => ({ hash, coverHash: null, url }))),
     })
       .then((summary) => {
         if (summary) lastSynced = { key, at: Date.now() };

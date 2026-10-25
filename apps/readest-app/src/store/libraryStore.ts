@@ -31,6 +31,10 @@ interface LibraryState {
   setCheckPendingLaunchLink: (check: boolean) => void;
   setLibrary: (books: Book[]) => void;
   setBookCoverThumbnail: (hash: string, coverHash: string | null, url: string) => void;
+  /** Many thumbnails at once: one update of the store, not one per cover. */
+  setBookCoverThumbnails: (
+    entries: { hash: string; coverHash: string | null; url: string }[],
+  ) => void;
   // The third parameter is required (no `?`) so a future caller cannot
   // accidentally clear `readingStatus` by omitting it. Pass the desired final
   // value explicitly: the existing `readingStatus`, `undefined` to clear, or
@@ -118,15 +122,21 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   },
 
   setBookCoverThumbnail: (hash, coverHash, url) => {
-    const { library, hashIndex, coverThumbnails } = get();
-    const idx = hashIndex.get(hash);
-    if (idx === undefined || (library[idx]?.coverHash ?? null) !== coverHash) return;
+    get().setBookCoverThumbnails([{ hash, coverHash, url }]);
+  },
 
-    const current = coverThumbnails.get(hash);
-    if (current?.coverHash === coverHash && current.url === url) return;
-    const next = new Map(coverThumbnails);
-    next.set(hash, { coverHash, url });
-    set({ coverThumbnails: next });
+  setBookCoverThumbnails: (entries) => {
+    const { library, hashIndex, coverThumbnails } = get();
+    let next: Map<string, { coverHash: string | null; url: string }> | undefined;
+    for (const { hash, coverHash, url } of entries) {
+      const idx = hashIndex.get(hash);
+      if (idx === undefined || (library[idx]?.coverHash ?? null) !== coverHash) continue;
+      const current = (next ?? coverThumbnails).get(hash);
+      if (current?.coverHash === coverHash && current.url === url) continue;
+      next ??= new Map(coverThumbnails);
+      next.set(hash, { coverHash, url });
+    }
+    if (next) set({ coverThumbnails: next });
   },
 
   // Immutable lightweight progress update — skips refreshGroups (which is the

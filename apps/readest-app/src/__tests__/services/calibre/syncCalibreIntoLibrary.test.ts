@@ -51,11 +51,15 @@ const makeEnv = (library: Book[]) => {
   const setLibrary = vi.fn((next: Book[]) => {
     current = next;
   });
-  const setCoverThumbnail = vi.fn();
+  const setCoverThumbnails = vi.fn();
   return {
     appService,
     setLibrary,
-    setCoverThumbnail,
+    setCoverThumbnails,
+    /** Every cover reported, however the calls were batched. */
+    get thumbnails() {
+      return setCoverThumbnails.mock.calls.flatMap(([entries]) => entries as { hash: string }[]);
+    },
     get library() {
       return current;
     },
@@ -75,7 +79,7 @@ const run = (
     calibre,
     getLibrary: () => env.library,
     setLibrary: env.setLibrary,
-    setCoverThumbnail: env.setCoverThumbnail,
+    setCoverThumbnails: env.setCoverThumbnails,
     buildSource: async () => src,
     loadBooks: async () => books,
     now: () => 5000,
@@ -88,7 +92,7 @@ describe('syncCalibreIntoLibrary', () => {
     expect(summary).toMatchObject({ added: 2, changed: 0, removed: 0 });
     expect(env.library).toHaveLength(2);
     expect(env.appService.saveLibraryBooks).toHaveBeenCalledTimes(1);
-    expect(env.setCoverThumbnail).toHaveBeenCalledTimes(2);
+    expect(env.thumbnails).toHaveLength(2);
   });
 
   it('does not save when nothing changed', async () => {
@@ -124,7 +128,7 @@ describe('syncCalibreIntoLibrary', () => {
         calibre: settings,
         getLibrary: () => env.library,
         setLibrary: env.setLibrary,
-        setCoverThumbnail: env.setCoverThumbnail,
+        setCoverThumbnails: env.setCoverThumbnails,
         buildSource: async () => source,
         loadBooks: async () => {
           throw new Error('offline');
@@ -133,5 +137,28 @@ describe('syncCalibreIntoLibrary', () => {
       }),
     ).rejects.toThrow('offline');
     expect(env.library[0]!.deletedAt).toBeFalsy();
+  });
+
+  it('reports the covers in a few batches, not one store update per cover', async () => {
+    const env = makeEnv([]);
+    const many = Array.from({ length: 60 }, (_, i) => book(i + 1));
+    await run(env, settings, many);
+    expect(env.thumbnails).toHaveLength(60);
+    expect(env.setCoverThumbnails.mock.calls.length).toBeLessThanOrEqual(4);
+  });
+
+  it('does not ask for the cover of a book Calibre says has none', async () => {
+    const env = makeEnv([]);
+    const asked: string[] = [];
+    const src: CalibreSource = {
+      ...source,
+      listBookFiles: vi.fn(async (path: string) => {
+        asked.push(path);
+        return [{ name: 'cover.jpg', ref: 'c' }];
+      }),
+    };
+    await run(env, settings, [book(1), book(2, { hasCover: false })], src);
+    expect(asked).toEqual(['A/Book 1 (1)']);
+    expect(env.thumbnails).toHaveLength(1);
   });
 });

@@ -115,6 +115,31 @@ describe('libraryStore', () => {
     });
   });
 
+  describe('setBookCoverThumbnails', () => {
+    test('adds many thumbnails in one update and skips books whose cover changed', () => {
+      useLibraryStore
+        .getState()
+        .setLibrary([
+          makeBook({ hash: 'a', coverHash: 'v1' }),
+          makeBook({ hash: 'b', coverHash: 'v1' }),
+          makeBook({ hash: 'c', coverHash: 'v2' }),
+        ]);
+      let updates = 0;
+      const unsubscribe = useLibraryStore.subscribe(() => updates++);
+
+      useLibraryStore.getState().setBookCoverThumbnails([
+        { hash: 'a', coverHash: 'v1', url: 'asset://a.jpg' },
+        { hash: 'b', coverHash: 'v1', url: 'asset://b.jpg' },
+        { hash: 'c', coverHash: 'v1', url: 'asset://stale.jpg' },
+        { hash: 'gone', coverHash: 'v1', url: 'asset://gone.jpg' },
+      ]);
+      unsubscribe();
+
+      expect(updates).toBe(1);
+      expect(Array.from(useLibraryStore.getState().coverThumbnails.keys())).toEqual(['a', 'b']);
+    });
+  });
+
   describe('setBookCoverThumbnail', () => {
     test('stores the derivative separately without replacing the original book cover', () => {
       const original = makeBook({
