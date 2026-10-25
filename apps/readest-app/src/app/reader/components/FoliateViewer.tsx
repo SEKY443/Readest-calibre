@@ -83,7 +83,6 @@ import {
 import { lockScreenOrientation, setSelectionSuppressed } from '@/utils/bridge';
 import { useTextTranslation } from '../hooks/useTextTranslation';
 import { useBookCoverAutoSave } from '../hooks/useAutoSaveBookCover';
-import { useDiscordPresence } from '@/hooks/useDiscordPresence';
 import { manageSyntaxHighlighting } from '@/utils/highlightjs';
 import { isDialogueHighlightActive, manageDialogueHighlight } from '@/utils/dialogueHighlight';
 import { getViewInsets } from '@/utils/insets';
@@ -196,12 +195,6 @@ const FoliateViewer: React.FC<{
   }, []);
 
   useAutoFocus<HTMLDivElement>({ ref: containerRef });
-
-  useDiscordPresence(
-    bookData?.book || null,
-    !!viewState?.isPrimary,
-    settings.discordRichPresenceEnabled,
-  );
 
   useEffect(() => {
     const timer = setTimeout(() => setToastMessage(''), 2000);

@@ -506,16 +506,7 @@ impl<R: Runtime> NativeBridge<R> {
             let _ = payload;
             crate::platform::windows::capture_webview_region(window)
         }
-        #[cfg(all(target_os = "linux", feature = "cef"))]
-        {
-            let _ = payload;
-            crate::platform::linux_cef::capture_webview_region(window)
-        }
-        #[cfg(not(any(
-            target_os = "macos",
-            windows,
-            all(target_os = "linux", feature = "cef")
-        )))]
+        #[cfg(not(any(target_os = "macos", windows)))]
         {
             let _ = (window, payload);
             Err(crate::Error::UnsupportedPlatformError)

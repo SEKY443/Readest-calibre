@@ -28,7 +28,6 @@ import {
   ensureMainLibraryWindow,
   navigateToLibrary,
 } from '@/utils/nav';
-import { clearDiscordPresence } from '@/utils/discord';
 import { getLockedPanX } from '../utils/lockedPan';
 import { BOOK_IDS_SEPARATOR } from '@/services/constants';
 import { saveBookMetadataEdit } from '@/services/bookMetadataEdit';
@@ -206,14 +205,10 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   const saveConfigAndCloseBook = async (bookKey: string, keepTTSAlive = false) => {
     console.log('Closing book', bookKey);
 
-    const viewState = getViewState(bookKey);
-    if (viewState?.isPrimary && appService?.isDesktopApp) {
-      await clearDiscordPresence(appService);
-    }
-
     // Read before close() tears the pages down: a pan made since the last
     // page turn hasn't reached the config yet. Primary only, like the location.
     const panX = getLockedPanX(getView(bookKey), getViewSettings(bookKey));
+    const viewState = getViewState(bookKey);
     if (viewState?.isPrimary && panX !== undefined) setConfig(bookKey, { panX });
     try {
       getView(bookKey)?.close();

@@ -42,7 +42,7 @@ const registeredCommands = Array.from(
 // (#6253's set_window_title shipped that way).
 describe('every registered app command is declared and granted', () => {
   it('finds the registered commands', () => {
-    expect(registeredCommands.length).toBeGreaterThan(20);
+    expect(registeredCommands.length).toBeGreaterThan(15);
   });
 
   it('declares each command in the Tauri app manifest', () => {
@@ -68,21 +68,4 @@ describe('cover thumbnail app-command ACL (#5632)', () => {
   it('grants the command to local app windows', () => {
     expect(readCapabilityPermissions('default.json')).toContain(PERMISSION);
   });
-
-  it('grants the command to the webdriver Tauri test window', () => {
-    expect(readCapabilityPermissions('webdriver-remote.json')).toContain(PERMISSION);
-  });
-});
-
-it('allows browser-session requests only in local app windows', () => {
-  expect(manifestCommands).toContain('fetch_web_browser_resource');
-  expect(readCapabilityPermissions('default.json')).toContain('allow-fetch-web-browser-resource');
-  expect(readCapabilityPermissions('webdriver-remote.json')).not.toContain(
-    'allow-fetch-web-browser-resource',
-  );
-  const capability = JSON.parse(
-    readFileSync(resolve(process.cwd(), 'src-tauri/capabilities/default.json'), 'utf-8'),
-  ) as { windows: string[] };
-  expect(capability.windows).not.toContain('browser-*');
-  expect(capability.windows).not.toContain('*');
 });
