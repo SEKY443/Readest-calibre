@@ -17,11 +17,23 @@ const openNative = async (path: string): Promise<DatabaseService> => {
   return NativeDatabaseService.open(path);
 };
 
+// The cached database is one file per library, so two loads at once (the background sync
+// and the Calibre page) would write it at the same time. Loads of a library share one.
+const loading = new Map<string, Promise<CalibreBook[]>>();
+
 /**
  * Every book of a Calibre library. metadata.db is cached on the device and
  * downloaded again only when the library's database changed.
  */
-export const loadCalibreLibrary = async ({
+export const loadCalibreLibrary = (params: LoadParams): Promise<CalibreBook[]> => {
+  const running = loading.get(params.libraryKey);
+  if (running) return running;
+  const load = loadOnce(params).finally(() => loading.delete(params.libraryKey));
+  loading.set(params.libraryKey, load);
+  return load;
+};
+
+const loadOnce = async ({
   appService,
   source,
   libraryKey,

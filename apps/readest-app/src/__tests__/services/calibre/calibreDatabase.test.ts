@@ -93,4 +93,37 @@ describe('loadCalibreLibrary', () => {
     ).rejects.toThrow('bad db');
     expect(db.close).toHaveBeenCalledTimes(1);
   });
+
+  it('lets two loads of the same library share one download instead of writing the file twice', async () => {
+    const { app } = makeApp({ exists: false, stamp: '' });
+    let finish: () => void = () => {};
+    const source = makeSource('S1');
+    vi.mocked(source.downloadDb).mockImplementation(
+      () => new Promise<void>((resolve) => (finish = resolve)),
+    );
+    const params = { appService: app, source, libraryKey: 'k', openDb: open, loadBooks: load };
+
+    const first = loadCalibreLibrary(params);
+    const second = loadCalibreLibrary(params);
+    await vi.waitFor(() => expect(source.downloadDb).toHaveBeenCalled());
+    finish();
+
+    expect(await first).toEqual(await second);
+    expect(source.downloadDb).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads again after a load has finished', async () => {
+    const { app } = makeApp({ exists: true, stamp: 'S1' });
+    const params = {
+      appService: app,
+      source: makeSource('S1'),
+      libraryKey: 'k',
+      openDb: open,
+      loadBooks: load,
+    };
+    await loadCalibreLibrary(params);
+    await loadCalibreLibrary(params);
+    expect(open).toHaveBeenCalledTimes(2);
+  });
 });
