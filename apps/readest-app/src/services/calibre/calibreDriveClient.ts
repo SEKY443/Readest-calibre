@@ -124,13 +124,19 @@ export const createCalibreDriveClient = (deps: {
     mediaUrl: mediaDownloadUrl,
 
     async findLibraries() {
-      const url = new URL(FILES_ENDPOINT);
-      url.searchParams.set('q', "name = 'metadata.db' and trashed = false");
-      url.searchParams.set('fields', 'files(id,parents)');
-      url.searchParams.set('pageSize', '100');
-      const { files = [] } = await getJson<{ files?: { id: string; parents?: string[] }[] }>(
-        url.toString(),
-      );
+      type Page = { files?: { id: string; parents?: string[] }[]; nextPageToken?: string };
+      const files: NonNullable<Page['files']> = [];
+      let pageToken: string | undefined;
+      do {
+        const url = new URL(FILES_ENDPOINT);
+        url.searchParams.set('q', "name = 'metadata.db' and trashed = false");
+        url.searchParams.set('fields', 'nextPageToken,files(id,parents)');
+        url.searchParams.set('pageSize', '100');
+        if (pageToken) url.searchParams.set('pageToken', pageToken);
+        const page = await getJson<Page>(url.toString());
+        files.push(...(page.files ?? []));
+        pageToken = page.nextPageToken;
+      } while (pageToken);
       const libraries: CalibreLibraryFolder[] = [];
       for (const { id, parents } of files) {
         const folderId = parents?.[0];

@@ -20,6 +20,7 @@ import type { CalibreSource } from '@/services/calibre/calibreSource';
 import { calibreLibraryKey, isCalibreConfigured } from '@/services/calibre/calibreSettings';
 import { calibreBookToPublication, type CalibreBook } from '@/services/calibre/calibreLibrary';
 import { loadCalibreLibrary } from '@/services/calibre/calibreDatabase';
+import { downloadCalibreCover } from '@/services/calibre/calibreCovers';
 import { buildCalibreStub, calibreStubHash } from '@/services/calibre/calibreLibrarySync';
 import { importCalibreBook } from '@/services/calibre/importCalibreBook';
 import { getHorizontalInsetStyle } from '@/utils/insets';
@@ -130,10 +131,7 @@ export default function CalibrePage() {
         'Cache',
       );
       if (!(await appService.exists(cachedPath, 'None'))) {
-        const files = await source.listBookFiles(book.path);
-        const cover = files.find((f) => f.name.toLowerCase() === 'cover.jpg');
-        if (!cover) throw new Error(`No cover.jpg for ${book.path}`);
-        await source.downloadFile(cover.ref, cachedPath);
+        await downloadCalibreCover(appService, source, book.path, cachedPath);
       }
       return appService.getImageURL(cachedPath);
     },

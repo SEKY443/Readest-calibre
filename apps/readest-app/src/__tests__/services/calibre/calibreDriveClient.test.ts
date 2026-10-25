@@ -46,6 +46,25 @@ describe('createCalibreDriveClient', () => {
     ).toBe(true);
   });
 
+  it('keeps asking for libraries until Drive has no more pages', async () => {
+    const folderNames: Record<string, string> = { f1: 'Library One', f2: 'Library Two' };
+    const fetchFn = vi.fn(async (input: string) => {
+      const url = new URL(input);
+      const byId = /\/files\/([^/?]+)$/.exec(url.pathname)?.[1];
+      if (byId) return new Response(JSON.stringify({ name: folderNames[byId] }), { status: 200 });
+      const second = url.searchParams.get('pageToken') === 'next';
+      const body = second
+        ? { files: [{ id: 'db2', parents: ['f2'] }] }
+        : { files: [{ id: 'db1', parents: ['f1'] }], nextPageToken: 'next' };
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+    const client = createCalibreDriveClient({ fetchFn, getAccessToken: async () => 't' });
+    expect((await client.findLibraries()).map((l) => l.name)).toEqual([
+      'Library One',
+      'Library Two',
+    ]);
+  });
+
   it('resolves a book folder from its Calibre path and lists its files', async () => {
     const client = createCalibreDriveClient({
       fetchFn: fakeDrive(tree),

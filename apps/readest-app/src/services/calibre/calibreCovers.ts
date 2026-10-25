@@ -34,6 +34,24 @@ export const fetchCalibreCover = async (
   return appService.generateCoverImageUrl(book);
 };
 
+/** Download the book folder's cover.jpg to `dst`; a failed download leaves no partial file behind. */
+export const downloadCalibreCover = async (
+  appService: AppService,
+  source: Pick<CalibreSource, 'listBookFiles' | 'downloadFile'>,
+  bookPath: string,
+  dst: string,
+): Promise<void> => {
+  const files = await source.listBookFiles(bookPath);
+  const cover = files.find((f) => f.name.toLowerCase() === 'cover.jpg');
+  if (!cover) throw new Error(`No cover.jpg for ${bookPath}`);
+  try {
+    await source.downloadFile(cover.ref, dst);
+  } catch (error) {
+    await appService.deleteFile(dst, 'None').catch(() => undefined);
+    throw error;
+  }
+};
+
 const CONCURRENCY = 4;
 
 /** Fetch the covers of `books` in the background, reporting each as it lands. */
