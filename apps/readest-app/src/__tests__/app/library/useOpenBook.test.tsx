@@ -109,7 +109,10 @@ describe('useOpenBook', () => {
     expect(downloadCalibreStub).toHaveBeenCalledTimes(1);
     expect(isBookAvailable).not.toHaveBeenCalled();
     expect(navigateToReader).toHaveBeenCalledWith(expect.anything(), ['real'], undefined);
-    expect(setLibrary).toHaveBeenCalled();
+    // The download merges into the library as it is when it finishes and reports it back.
+    expect(downloadCalibreStub).toHaveBeenCalledWith(
+      expect.objectContaining({ onLibraryChange: setLibrary, getLibrary: expect.any(Function) }),
+    );
   });
 
   it('stays on the library and says so when a Calibre book cannot be downloaded', async () => {

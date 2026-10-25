@@ -15,8 +15,16 @@ interface ImportParams {
   /** The source's handle for the file to download. */
   ref: string;
   mimeType?: string;
-  /** The live library array; the imported book is added to it and it is saved. */
+  /** The library to import into; the imported book is added to it. */
   library: Book[];
+  /**
+   * The library as it is once the download is done. The sync can replace the
+   * library while a file downloads, so the result is merged into this, not into
+   * `library`, which may be an old snapshot by then.
+   */
+  getLibrary?: () => Book[];
+  /** Receives the library to keep once the book is imported. */
+  onLibraryChange?: (library: Book[]) => void;
   onProgress?: ProgressHandler;
 }
 
@@ -32,13 +40,39 @@ export const importCalibreBook = async ({
   ref,
   mimeType,
   library,
+  getLibrary,
+  onLibraryChange,
   onProgress,
 }: ImportParams): Promise<Book> => {
   const ext = getFileExtFromMimeType(mimeType) || stub.calibre?.format.toLowerCase() || '';
   const dst = await appService.resolveFilePath(`${uniqueId()}${ext ? `.${ext}` : ''}`, 'Cache');
-  await source.downloadFile(ref, dst, onProgress);
+  try {
+    await source.downloadFile(ref, dst, onProgress);
+    return await importDownloaded({
+      appService,
+      stub,
+      path: dst,
+      library,
+      getLibrary,
+      onLibraryChange,
+    });
+  } finally {
+    // The import copies the file into the book's own folder.
+    await appService.deleteFile(dst, 'None').catch(() => undefined);
+  }
+};
 
-  const book = await appService.importBook(dst, library);
+const importDownloaded = async ({
+  appService,
+  stub,
+  path,
+  library,
+  getLibrary,
+  onLibraryChange,
+}: Pick<ImportParams, 'appService' | 'stub' | 'library' | 'getLibrary' | 'onLibraryChange'> & {
+  path: string;
+}): Promise<Book> => {
+  const book = await appService.importBook(path, library);
   if (!book) throw new Error('The downloaded file could not be imported');
 
   book.calibre = stub.calibre;
@@ -50,6 +84,7 @@ export const importCalibreBook = async ({
   book.tags = [...new Set([...(book.tags ?? []), ...(stub.tags ?? [])])];
   if (stub.metadata) applyOPDSMetadata(book, stub.metadata as OPDSBookMetadata);
 
+  let retired: Book | undefined;
   if (book.hash !== stub.hash) {
     const stubCover = getCoverFilename(stub);
     if (await appService.exists(stubCover, 'Books')) {
@@ -60,14 +95,29 @@ export const importCalibreBook = async ({
         book.coverImageUrl = await appService.generateCoverImageUrl(book);
       }
     }
-    const row = library.find((b) => b.hash === stub.hash);
-    if (row) {
-      row.deletedAt = Date.now();
-      row.updatedAt = row.deletedAt;
+    retired = library.find((b) => b.hash === stub.hash);
+    if (retired) {
+      retired.deletedAt = Date.now();
+      retired.updatedAt = retired.deletedAt;
       await appService.deleteDir(stub.hash, 'Books', true).catch(() => undefined);
     }
   }
 
-  await appService.saveLibraryBooks(library);
+  const latest = getLibrary?.() ?? library;
+  const next = latest === library ? library : mergeByHash(latest, [book, retired]);
+  await appService.saveLibraryBooks(next);
+  onLibraryChange?.(next === library ? [...library] : next);
   return book;
+};
+
+/** `books` with each of `changes` put in place by hash (added when missing). */
+const mergeByHash = (books: Book[], changes: (Book | undefined)[]): Book[] => {
+  const next = [...books];
+  for (const change of changes) {
+    if (!change) continue;
+    const at = next.findIndex((b) => b.hash === change.hash);
+    if (at >= 0) next[at] = change;
+    else next.push(change);
+  }
+  return next;
 };

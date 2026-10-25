@@ -162,9 +162,10 @@ export default function CalibrePage() {
           ref: decodeURIComponent(href.slice(FILE_PREFIX.length)),
           mimeType: type,
           library,
+          getLibrary: () => useLibraryStore.getState().library,
+          onLibraryChange: setLibrary,
           onProgress,
         });
-        setLibrary([...library]);
         return book;
       } catch (importError) {
         console.error('Calibre: import failed', importError);

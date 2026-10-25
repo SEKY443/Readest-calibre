@@ -36,14 +36,14 @@ export const useOpenBook = () => {
       });
       try {
         const { library, setLibrary } = useLibraryStore.getState();
-        const downloaded = await downloadCalibreStub({
+        return await downloadCalibreStub({
           appService,
           calibre: settings.calibre,
           stub,
           library,
+          getLibrary: () => useLibraryStore.getState().library,
+          onLibraryChange: setLibrary,
         });
-        setLibrary([...library]);
-        return downloaded;
       } catch (error) {
         console.error('Calibre download failed:', error);
         eventDispatcher.dispatch('toast', {

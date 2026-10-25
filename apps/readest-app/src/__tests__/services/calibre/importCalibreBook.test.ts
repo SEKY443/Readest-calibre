@@ -50,6 +50,7 @@ const makeApp = (
       written[path] = body;
     }),
     deleteDir: vi.fn(async () => {}),
+    deleteFile: vi.fn(async () => {}),
     computeCoverHash: vi.fn(async () => 'coverhash'),
     generateCoverImageUrl: vi.fn(async () => 'blob:cover'),
     saveLibraryBooks: vi.fn(async () => {}),
@@ -126,5 +127,48 @@ describe('importCalibreBook', () => {
       importCalibreBook({ appService: app, source: source(), stub, ref: 'r', library: [stub] }),
     ).rejects.toThrow();
     expect(stub.deletedAt).toBeFalsy();
+  });
+
+  it('deletes the downloaded copy from Cache once the book is imported, or when it fails', async () => {
+    const stub = buildCalibreStub(dune, 'k', 100)!;
+    const ok = makeApp(imported());
+    await importCalibreBook({ appService: ok.app, source: source(), stub, ref: 'r', library: [] });
+    expect(ok.app.deleteFile).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/cache\/.*\.epub$/),
+      'None',
+    );
+
+    const bad = makeApp(null);
+    await expect(
+      importCalibreBook({ appService: bad.app, source: source(), stub, ref: 'r', library: [] }),
+    ).rejects.toThrow();
+    expect(bad.app.deleteFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds the book to the library as it is now, not as it was when the download began', async () => {
+    const stub = buildCalibreStub(dune, 'k', 100)!;
+    const snapshot: Book[] = [stub];
+    // While the download ran, the background sync added another stub.
+    const added = buildCalibreStub({ ...dune, id: 2, path: 'a/b (2)' }, 'k', 200)!;
+    const latest: Book[] = [stub, added];
+    const book = imported();
+    const { app } = makeApp(book);
+    const onLibraryChange = vi.fn();
+
+    await importCalibreBook({
+      appService: app,
+      source: source(),
+      stub,
+      ref: 'r',
+      library: snapshot,
+      getLibrary: () => latest,
+      onLibraryChange,
+    });
+
+    const next = onLibraryChange.mock.calls.at(-1)![0] as Book[];
+    expect(next.map((b) => b.hash).sort()).toEqual([stub.hash, added.hash, book.hash].sort());
+    expect(next.find((b) => b.hash === stub.hash)!.deletedAt).toBeTruthy();
+    expect(next.find((b) => b.hash === added.hash)!.deletedAt).toBeFalsy();
+    expect(app.saveLibraryBooks).toHaveBeenLastCalledWith(next);
   });
 });

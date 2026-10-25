@@ -11,6 +11,8 @@ interface DownloadParams {
   calibre: CalibreSettings | undefined;
   stub: Book;
   library: Book[];
+  getLibrary?: () => Book[];
+  onLibraryChange?: (library: Book[]) => void;
   onProgress?: ProgressHandler;
   /** Overridable for tests. */
   buildSource?: (calibre: CalibreSettings, appService: AppService) => Promise<CalibreSource | null>;
@@ -22,6 +24,8 @@ export const downloadCalibreStub = async ({
   calibre,
   stub,
   library,
+  getLibrary,
+  onLibraryChange,
   onProgress,
   buildSource = buildCalibreSource,
 }: DownloadParams): Promise<Book> => {
@@ -35,5 +39,14 @@ export const downloadCalibreStub = async ({
   const file = files.find((f) => f.name.toLowerCase() === wanted);
   if (!file) throw new Error(`File not found in Calibre: ${ref.fileName}.${ref.format}`);
 
-  return importCalibreBook({ appService, source, stub, ref: file.ref, library, onProgress });
+  return importCalibreBook({
+    appService,
+    source,
+    stub,
+    ref: file.ref,
+    library,
+    getLibrary,
+    onLibraryChange,
+    onProgress,
+  });
 };
