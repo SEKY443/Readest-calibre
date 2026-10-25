@@ -132,6 +132,28 @@ const CJK_NUMBER_UNITS = '百千万萬佰仟';
 const CJK_NUMBER_CHARS = `${CJK_NUMBER_DIGITS}${CJK_NUMBER_UNITS}`;
 const CJK_VOLUME_HEADING = new RegExp(`第[${CJK_NUMBER_CHARS}]+(卷|本|册|部)`);
 
+// How much of an undecoded file is read to tell the legacy East Asian encodings apart.
+const LEGACY_SAMPLE_BYTES = 4096;
+
+// Frequent traditional and simplified Han characters: text decoded with the right
+// encoding is full of them, the same bytes decoded with a wrong one are not.
+const COMMON_HAN = new Set(
+  '的一是不了人我在有他這中大來上國個到說們為子和你地出道也時年得就那要下以生會自著去之過家學對可她裡後小麼心多天而能好都然沒日於起還發成事只作當想看文無開手十用主行方又如前所本見經頭面公同三已老從動兩長知民樣現分將外但身些與高意進把法此實回二理美點月明其種聲全工己話兒者向情部正名定女問力機給等幾很業最間新什打便位因重被走電四第門相次東政海口使教西再平真聽世氣信北少關並內加化由卻代軍產入先山五太水萬市眼體別處總才場師書比住員九笑性通目華報立馬命張活難神數件安表原車白應路期叫死常提感金何更反合放做系需这们为来对说时会后么还发过动两长从与进实现点开经头关见间问机业体总处场军产电东书员报马难数应乐样种声页风气学国门边觉让给转带'.split(
+    '',
+  ),
+);
+
+/** How plausible `text` is as Chinese or Japanese: common Han and kana count, U+FFFD costs. */
+const legacyEncodingScore = (text: string): number => {
+  let score = 0;
+  for (const char of text) {
+    const code = char.codePointAt(0)!;
+    if (COMMON_HAN.has(char) || (code >= 0x3041 && code <= 0x30ff)) score++;
+    else if (code === 0xfffd) score -= 3;
+  }
+  return score;
+};
+
 export class TxtToEpubConverter {
   public async convert(options: Txt2EpubOptions): Promise<ConversionResult> {
     if (options.file.size <= LARGE_TXT_THRESHOLD_BYTES) {
@@ -422,41 +444,8 @@ export class TxtToEpubConverter {
       return 'utf-8';
     }
 
-    const sample = headSample.slice(0, Math.min(1024, headSample.length));
-    let highByteCount = 0;
-    for (let i = 0; i < sample.length; i++) {
-      if (sample[i]! >= 0x80) {
-        highByteCount++;
-      }
-    }
-
-    const highByteRatio = sample.length > 0 ? highByteCount / sample.length : 0;
-    if (highByteRatio > 0.3) {
-      return 'gbk';
-    }
-
-    if (highByteRatio > 0.1) {
-      let sjisPattern = false;
-      for (let i = 0; i < sample.length - 1; i++) {
-        const b1 = sample[i]!;
-        const b2 = sample[i + 1]!;
-        if (
-          ((b1 >= 0x81 && b1 <= 0x9f) || (b1 >= 0xe0 && b1 <= 0xfc)) &&
-          ((b2 >= 0x40 && b2 <= 0x7e) || (b2 >= 0x80 && b2 <= 0xfc))
-        ) {
-          sjisPattern = true;
-          break;
-        }
-      }
-
-      if (sjisPattern) {
-        return 'shift-jis';
-      }
-
-      return 'gb18030';
-    }
-
-    return 'utf-8';
+    const sample = headSample.slice(0, Math.min(LEGACY_SAMPLE_BYTES, headSample.length));
+    return this.guessLegacyEncoding(sample) ?? 'utf-8';
   }
 
   private async readHeaderTextFromFile(
@@ -1012,44 +1001,34 @@ export class TxtToEpubConverter {
       return 'utf-8';
     }
 
-    // Analyze a sample of the content to guess between common East Asian encodings
-    // If the content has a high ratio of bytes in the 0x80-0xFF range, it's likely GBK/GB18030
-    const sample = new Uint8Array(buffer.slice(0, Math.min(1024, buffer.byteLength)));
-    let highByteCount = 0;
+    const sample = new Uint8Array(
+      buffer.slice(0, Math.min(LEGACY_SAMPLE_BYTES, buffer.byteLength)),
+    );
+    return this.guessLegacyEncoding(sample) ?? 'utf-8';
+  }
 
-    for (let i = 0; i < sample.length; i++) {
-      if (sample[i]! >= 0x80) {
-        highByteCount++;
+  /**
+   * A guess between the East Asian legacy encodings for text that is not UTF-8 or
+   * UTF-16: decode the sample as each and keep the one that yields the most common
+   * Han characters and kana, so Big5 is not read as GBK. Undefined when the sample
+   * is mostly ASCII.
+   */
+  private guessLegacyEncoding(sample: Uint8Array): string | undefined {
+    let highBytes = 0;
+    for (const byte of sample) if (byte >= 0x80) highBytes++;
+    if (sample.length === 0 || highBytes / sample.length <= 0.1) return undefined;
+
+    let best = 'gbk';
+    let bestScore = -Infinity;
+    for (const encoding of ['gbk', 'big5', 'shift-jis']) {
+      if (!this.isEncodingSupported(encoding)) continue;
+      const score = legacyEncodingScore(new TextDecoder(encoding).decode(sample));
+      if (score > bestScore) {
+        best = encoding;
+        bestScore = score;
       }
     }
-
-    const highByteRatio = highByteCount / sample.length;
-    if (highByteRatio > 0.3) {
-      return 'gbk';
-    }
-
-    if (highByteRatio > 0.1) {
-      let sjisPattern = false;
-      for (let i = 0; i < sample.length - 1; i++) {
-        const b1 = sample[i]!;
-        const b2 = sample[i + 1]!;
-        if (
-          ((b1 >= 0x81 && b1 <= 0x9f) || (b1 >= 0xe0 && b1 <= 0xfc)) &&
-          ((b2 >= 0x40 && b2 <= 0x7e) || (b2 >= 0x80 && b2 <= 0xfc))
-        ) {
-          sjisPattern = true;
-          break;
-        }
-      }
-
-      if (sjisPattern) {
-        return 'shift-jis';
-      }
-
-      return 'gb18030';
-    }
-
-    return 'utf-8';
+    return best;
   }
 
   private assertStrictUtf8Sample(sample: Uint8Array): void {
