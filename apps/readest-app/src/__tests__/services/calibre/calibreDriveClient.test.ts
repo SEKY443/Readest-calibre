@@ -83,6 +83,29 @@ describe('createCalibreDriveClient', () => {
     expect(files.map((f) => f.name)).toEqual(['x.epub']);
   });
 
+  it('lists a parent once for its decomposed-name folders instead of once per author', async () => {
+    const nfd = (name: string) => name.normalize('NFD');
+    const fetchFn = fakeDrive([
+      { id: 'a', name: nfd('Renée Author'), mimeType: FOLDER, parents: ['lib'] },
+      { id: 'b', name: 'Book (3)', mimeType: FOLDER, parents: ['a'] },
+      { id: 'f', name: 'x.epub', parents: ['b'] },
+      { id: 'a2', name: nfd('Zoë Writer'), mimeType: FOLDER, parents: ['lib'] },
+      { id: 'b2', name: 'Other (4)', mimeType: FOLDER, parents: ['a2'] },
+      { id: 'f2', name: 'y.epub', parents: ['b2'] },
+    ]);
+    const client = createCalibreDriveClient({ fetchFn, getAccessToken: async () => 't' });
+
+    await client.listBookFiles('lib', 'Renée Author/Book (3)');
+    await client.listBookFiles('lib', 'Zoë Writer/Other (4)');
+    await client.listBookFiles('lib', 'Renée Author/Book (3)');
+
+    const listingsOfLib = fetchFn.mock.calls.filter(([url]) => {
+      const q = new URL(url).searchParams.get('q') ?? '';
+      return q.includes("'lib' in parents") && !q.includes('name =');
+    });
+    expect(listingsOfLib).toHaveLength(1);
+  });
+
   it('returns no files when the book folder is missing', async () => {
     const client = createCalibreDriveClient({
       fetchFn: fakeDrive(tree),

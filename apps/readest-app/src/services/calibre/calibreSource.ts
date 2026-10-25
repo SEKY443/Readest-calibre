@@ -87,15 +87,29 @@ export const createProviderSource = ({
   // The path Calibre stores is NFC; a server that kept the uploader's NFD
   // names only matches after normalising, so walk the folders when the exact
   // path misses.
+  // The folders above a book (library root, author) are the same for every book of
+  // an author, so their listings are kept for the life of this source.
+  const walked = new Map<string, Promise<FileEntry[] | null>>();
+  const listWalked = (path: string) => {
+    let listing = walked.get(path);
+    if (!listing) {
+      listing = listOrNull(path);
+      walked.set(path, listing);
+      listing.catch(() => walked.delete(path));
+    }
+    return listing;
+  };
+
   const walkToBookFolder = async (bookPath: string): Promise<FileEntry[]> => {
-    let current = libraryPath;
-    let entries: FileEntry[] | null = await listOrNull(current);
-    for (const segment of bookPath.split('/')) {
+    const segments = bookPath.split('/');
+    let entries: FileEntry[] | null = await listWalked(libraryPath);
+    for (const [i, segment] of segments.entries()) {
       const target = segment.normalize('NFC');
       const next = entries?.find((e) => e.isDirectory && e.name.normalize('NFC') === target);
       if (!next) return [];
-      current = next.path;
-      entries = await listOrNull(current);
+      // The book's own folder is listed fresh: its files are what the caller wants.
+      entries =
+        i === segments.length - 1 ? await listOrNull(next.path) : await listWalked(next.path);
     }
     return entries ?? [];
   };

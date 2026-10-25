@@ -102,6 +102,26 @@ describe('createProviderSource (WebDAV-style providers)', () => {
     expect(files.map((f) => f.name)).toEqual(['x.epub']);
   });
 
+  it('lists the library folder once while matching several decomposed author names', async () => {
+    const a = 'Renée Author'.normalize('NFD');
+    const b = 'Zoë Writer'.normalize('NFD');
+    const { provider, list } = fakeProvider({
+      '/Lib': [dir(`/Lib/${a}`), dir(`/Lib/${b}`)],
+      [`/Lib/${a}`]: [dir(`/Lib/${a}/Book (3)`)],
+      [`/Lib/${a}/Book (3)`]: [file(`/Lib/${a}/Book (3)/x.epub`)],
+      [`/Lib/${b}`]: [dir(`/Lib/${b}/Other (4)`)],
+      [`/Lib/${b}/Other (4)`]: [file(`/Lib/${b}/Other (4)/y.epub`)],
+    });
+    const source = createProviderSource({ provider, libraryPath: '/Lib', appService });
+
+    await source.listBookFiles('Renée Author/Book (3)');
+    await source.listBookFiles('Zoë Writer/Other (4)');
+    await source.listBookFiles('Renée Author/Book (3)');
+
+    expect(list.mock.calls.filter(([path]) => path === '/Lib')).toHaveLength(1);
+    expect(list.mock.calls.filter(([path]) => path === `/Lib/${a}`)).toHaveLength(1);
+  });
+
   it('returns no files for a missing book folder', async () => {
     const { provider } = fakeProvider(tree);
     const source = createProviderSource({ provider, libraryPath: '/Lib', appService });

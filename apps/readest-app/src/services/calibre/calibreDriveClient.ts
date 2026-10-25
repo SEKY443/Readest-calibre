@@ -86,22 +86,37 @@ export const createCalibreDriveClient = (deps: {
   // `${parentId}/${name}` -> folder id, so siblings share their parents' lookups.
   const folderIds = new Map<string, string>();
 
+  // parent id -> its folders by NFC name, listed once the first time a name is missing.
+  const foldersByNfcName = new Map<string, Promise<Map<string, string>>>();
+
+  const childFolderByNfcName = async (parentId: string, name: string) => {
+    let folders = foldersByNfcName.get(parentId);
+    if (!folders) {
+      folders = list(childrenQuery(parentId)).then(
+        (files) =>
+          new Map(
+            files
+              .filter((f) => f.mimeType === FOLDER_MIME)
+              .map((f) => [f.name.normalize('NFC'), f.id]),
+          ),
+      );
+      foldersByNfcName.set(parentId, folders);
+      folders.catch(() => foldersByNfcName.delete(parentId));
+    }
+    return (await folders).get(name.normalize('NFC'));
+  };
+
   const childFolderId = async (parentId: string, name: string): Promise<string | undefined> => {
     const key = `${parentId}/${name}`;
     const cached = folderIds.get(key);
     if (cached) return cached;
-    const isFolder = (f: DriveFileInfo) => f.mimeType === FOLDER_MIME;
-    let found = (await list(listQuery(name, parentId))).find(isFolder);
-    if (!found) {
+    const found =
+      (await list(listQuery(name, parentId))).find((f) => f.mimeType === FOLDER_MIME)?.id ??
       // Drive keeps the name as uploaded; macOS clients upload decomposed
       // (NFD) names while Calibre's database holds composed (NFC) ones.
-      const target = name.normalize('NFC');
-      found = (await list(childrenQuery(parentId))).find(
-        (f) => isFolder(f) && f.name.normalize('NFC') === target,
-      );
-    }
-    if (found) folderIds.set(key, found.id);
-    return found?.id;
+      (await childFolderByNfcName(parentId, name));
+    if (found) folderIds.set(key, found);
+    return found;
   };
 
   return {
