@@ -308,19 +308,26 @@ def store(font, name, glyph, advance):
     font['hmtx'][name] = (advance, glyph.xMin)
 
 
+def need(cmap, cp):
+    """The glyph name of `cp`, or a clear error when the source font does not have it."""
+    if cp not in cmap:
+        sys.exit(f'The source font has no glyph for U+{cp:04X} ({chr(cp)}), which this tool builds from.')
+    return cmap[cp]
+
+
 def build(source, out):
     font = TTFont(source)
     cmap = dict(font.getBestCmap())
     mapping = {}
 
     for cp, src in HOLLOW.items():
-        hollow_glyph(font, cmap[cp], cmap[src])
+        hollow_glyph(font, need(cmap, cp), need(cmap, src))
     for cp, (src, offsets) in DOUBLE.items():
-        double_glyph(font, cmap[cp], cmap[src], offsets)
+        double_glyph(font, need(cmap, cp), need(cmap, src), offsets)
 
     # ⋯ is missing: make it from … , raised to the middle of the line.
     bottom, height = cell(font)
-    ellipsis = cmap[0x2026]
+    ellipsis = need(cmap, 0x2026)
     put_glyph(
         font,
         'uni22EF',
@@ -374,7 +381,7 @@ def build(source, out):
 
     # Full-width middle dots, centered in the cell.
     bottom, height = cell(font)
-    dot = cmap[DOT_SOURCE]
+    dot = need(cmap, DOT_SOURCE)
     for cp in DOTS:
         name = cmap.get(cp, f'uni{cp:04X}')
         matrix = shift_to(

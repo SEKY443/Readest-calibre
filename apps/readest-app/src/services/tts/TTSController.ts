@@ -741,7 +741,7 @@ export class TTSController extends EventTarget {
     this.#highlightGranularity = granularity;
   }
 
-  // The user's enabled custom TTS services, read live; set before init().
+  // Whether readings in parentheses after a word are left out of the speech.
   setSkipInlineAnnotations(enabled: boolean) {
     if (this.#skipInlineAnnotations === enabled) return;
     this.#skipInlineAnnotations = enabled;
