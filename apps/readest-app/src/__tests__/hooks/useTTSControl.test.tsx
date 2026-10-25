@@ -258,9 +258,6 @@ vi.mock('@/services/tts/TTSSessionManager', () => ({
   TTS_STOP_AT_CHAPTER_END: -1,
 }));
 
-const mockDownloadManager = vi.hoisted(() => ({ restartBook: vi.fn() }));
-vi.mock('@/services/tts/ttsDownloadManager', () => ({ ttsDownloadManager: mockDownloadManager }));
-
 vi.mock('@/utils/ssml', () => ({
   genSSMLRaw: vi.fn((s: string) => `<speak>${s}</speak>`),
   parseSSMLLang: vi.fn(() => 'en'),
@@ -318,12 +315,6 @@ const getSetTTSEnabledMock = () =>
 
 const Harness = () => {
   useTTSControl({ bookKey: 'book-1' });
-  return null;
-};
-
-let hookApi: ReturnType<typeof useTTSControl> | null = null;
-const ApiHarness = () => {
-  hookApi = useTTSControl({ bookKey: 'book-1' });
   return null;
 };
 
@@ -423,32 +414,6 @@ describe('useTTSControl concurrent tts-speak events', () => {
       while (pendingInitResolvers.length > 0) pendingInitResolvers.shift()!();
       await Promise.all([p1, p2]);
     });
-  });
-});
-
-describe('useTTSControl changing the voice', () => {
-  beforeEach(() => {
-    ttsControllerInstances.length = 0;
-    pendingInitResolvers.length = 0;
-    mockDownloadManager.restartBook.mockClear();
-  });
-
-  afterEach(() => {
-    cleanup();
-  });
-
-  it('restarts the book download with the new voice (audio is cached per voice)', async () => {
-    render(<ApiHarness />);
-    await act(async () => {
-      const started = eventDispatcher.dispatch('tts-speak', { bookKey: 'book-1' });
-      for (let i = 0; i < 10; i++) await Promise.resolve();
-      while (pendingInitResolvers.length > 0) pendingInitResolvers.shift()!();
-      await started;
-    });
-    await act(async () => {
-      await hookApi!.handleSetVoice('edge:en-US-AvaNeural', 'en');
-    });
-    expect(mockDownloadManager.restartBook).toHaveBeenCalledWith('book');
   });
 });
 

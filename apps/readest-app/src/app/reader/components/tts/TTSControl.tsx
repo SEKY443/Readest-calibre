@@ -4,7 +4,6 @@ import { useThemeStore } from '@/store/themeStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useTTSControl } from '@/app/reader/hooks/useTTSControl';
-import { useTTSDownloads } from '@/app/reader/hooks/useTTSDownloads';
 import { Insets } from '@/types/misc';
 import { eventDispatcher } from '@/utils/event';
 import TTSMiniPlayer from './TTSMiniPlayer';
@@ -31,12 +30,6 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
     onRequestHidePanel: () => setShowPlayerSheet(false),
   });
 
-  const downloads = useTTSDownloads(
-    bookKey,
-    tts.getController,
-    showPlayerSheet,
-    tts.ttsClientsInited,
-  );
   const activeSectionIndex = tts.ttsSectionIndex;
 
   const viewSettings = getViewSettings(bookKey);
@@ -164,7 +157,6 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
           onGetActiveIndex={tts.handleGetLyricActiveIndex}
           onGetLyricPage={tts.handleGetLyricPage}
           onPlayFromLyric={tts.handlePlayFromLyric}
-          downloads={downloads}
           activeSectionIndex={activeSectionIndex}
         />
       )}

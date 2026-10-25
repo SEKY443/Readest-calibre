@@ -21,25 +21,6 @@ vi.mock('@/app/reader/hooks/useTTSControl', () => ({
   useTTSControl: () => ttsState,
 }));
 
-vi.mock('@/app/reader/hooks/useTTSDownloads', () => ({
-  useTTSDownloads: () => ({
-    supported: false,
-    chapters: [],
-    statuses: new Map(),
-    cacheBytes: 0,
-    clearing: false,
-    items: [],
-    itemFor: () => undefined,
-    downloadChapter: vi.fn(),
-    downloadAll: vi.fn(),
-    cancelChapter: vi.fn(),
-    cancelAll: vi.fn(),
-    clearDownloads: vi.fn(),
-    statusOf: () => 'none',
-    refresh: vi.fn(),
-  }),
-}));
-
 vi.mock('@/store/readerProgressStore', () => ({
   useBookProgress: () => ({ index: 0 }),
 }));

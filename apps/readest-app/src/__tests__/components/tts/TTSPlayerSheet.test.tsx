@@ -74,27 +74,6 @@ vi.mock('@/store/readerProgressStore', () => ({
   useBookProgress: () => ({ sectionLabel: 'Chapter 5' }),
 }));
 
-// Premium gating for the offline-audio row. Defaults to a signed-in premium
-// user so the existing tests (which don't render the row) are unaffected;
-// the gating tests below flip these.
-const { routerPush, mockAuth, mockQuota } = vi.hoisted(() => ({
-  routerPush: vi.fn(),
-  mockAuth: { user: { id: 'u' } as { id: string } | null },
-  mockQuota: {
-    userProfilePlan: 'pro' as 'free' | 'plus' | 'pro' | 'purchase' | undefined,
-  },
-}));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: routerPush }) }));
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ user: mockAuth.user, token: 'tok' }),
-}));
-vi.mock('@/hooks/useQuotaStats', () => ({
-  useQuotaStats: () => ({ userProfilePlan: mockQuota.userProfilePlan }),
-}));
-vi.mock('@/app/reader/components/tts/TTSChaptersView', () => ({
-  default: () => <div>chapters-view</div>,
-}));
-
 import TTSPlayerSheet from '@/app/reader/components/tts/TTSPlayerSheet';
 
 const waitFor = <T,>(callback: () => T | Promise<T>) =>
@@ -147,22 +126,6 @@ const makeProps = (overrides: Record<string, unknown> = {}) => ({
   onGetActiveIndex: vi.fn().mockReturnValue(-1),
   onGetLyricPage: vi.fn().mockResolvedValue(null),
   onPlayFromLyric: vi.fn().mockResolvedValue(undefined),
-  downloads: {
-    supported: false,
-    chapters: [],
-    statuses: new Map(),
-    cacheBytes: 0,
-    clearing: false,
-    items: [],
-    itemFor: () => undefined,
-    downloadChapter: vi.fn(),
-    downloadAll: vi.fn(),
-    cancelChapter: vi.fn(),
-    cancelAll: vi.fn(),
-    clearDownloads: vi.fn().mockResolvedValue(undefined),
-    statusOf: vi.fn().mockReturnValue('none'),
-    refresh: vi.fn().mockResolvedValue(undefined),
-  },
   activeSectionIndex: null as number | null,
   ...overrides,
 });
@@ -180,9 +143,6 @@ describe('TTSPlayerSheet', () => {
     getBookData.mockReturnValue({
       book: { title: 'Alice in Wonderland', coverImageUrl: null },
     });
-    // Default: signed-in premium user (the row-less tests never hit the gate).
-    mockAuth.user = { id: 'u' };
-    mockQuota.userProfilePlan = 'pro';
   });
 
   afterEach(() => {
@@ -280,66 +240,12 @@ describe('TTSPlayerSheet', () => {
     expect(toggle.className).not.toContain('btn-primary');
   });
 
-  test('resolves the chapter label from the ranged TTS section metadata', () => {
+  test('labels the section with the chapter being read, not a raw section number', () => {
     const props = makeProps();
-    render(
-      <TTSPlayerSheet
-        {...props}
-        activeSectionIndex={3}
-        downloads={{
-          ...props.downloads,
-          chapters: [
-            { key: 'one', label: 'Chapter One', depth: 0, startSection: 0, endSection: 2 },
-            { key: 'two', label: 'Chapter Two', depth: 0, startSection: 2, endSection: 5 },
-          ],
-        }}
-      />,
-    );
+    render(<TTSPlayerSheet {...props} activeSectionIndex={3} />);
 
-    expect(screen.getByText('Chapter Two')).toBeTruthy();
-    expect(screen.queryByText('Chapter 5')).toBeNull();
-  });
-
-  test('falls back to an accurate section label when chapter metadata is missing', () => {
-    const props = makeProps();
-    render(
-      <TTSPlayerSheet
-        {...props}
-        activeSectionIndex={4}
-        downloads={{ ...props.downloads, chapters: [] }}
-      />,
-    );
-
-    expect(screen.getByText('Section 5')).toBeTruthy();
-    expect(screen.queryByText('Chapter 5')).toBeNull();
-  });
-
-  test('ignores malformed chapter ranges and blank labels', () => {
-    const props = makeProps();
-    render(
-      <TTSPlayerSheet
-        {...props}
-        activeSectionIndex={3}
-        downloads={{
-          ...props.downloads,
-          chapters: [
-            { key: 'negative', label: 'Wrong Negative', depth: 0, startSection: -1, endSection: 5 },
-            {
-              key: 'fractional',
-              label: 'Wrong Fractional',
-              depth: 0,
-              startSection: 2.5,
-              endSection: 5,
-            },
-            { key: 'blank', label: '   ', depth: 0, startSection: 2, endSection: 5 },
-          ],
-        }}
-      />,
-    );
-
-    expect(screen.getByText('Section 4')).toBeTruthy();
-    expect(screen.queryByText('Wrong Negative')).toBeNull();
-    expect(screen.queryByText('Wrong Fractional')).toBeNull();
+    expect(screen.getByText('Chapter 5')).toBeTruthy();
+    expect(screen.queryByText('Section 4')).toBeNull();
   });
 
   test('degrades without a timeline: no scrubber, estimate text instead', () => {
@@ -611,58 +517,17 @@ describe('TTSPlayerSheet', () => {
     expect(props.onSelectTimeout).toHaveBeenCalledWith('b1', 1800);
   });
 
-  const makeDownloads = (over: Record<string, unknown> = {}) => ({
-    supported: true,
-    chapters: [{ key: 'c1', label: 'One', depth: 0, startSection: 0, endSection: 1 }],
-    statuses: new Map(),
-    cacheBytes: 0,
-    clearing: false,
-    items: [],
-    itemFor: () => undefined,
-    downloadChapter: vi.fn(),
-    downloadAll: vi.fn(),
-    cancelChapter: vi.fn(),
-    cancelAll: vi.fn(),
-    clearDownloads: vi.fn().mockResolvedValue(undefined),
-    statusOf: vi.fn().mockReturnValue('complete'),
-    refresh: vi.fn().mockResolvedValue(undefined),
-    ...over,
-  });
-
-  test('offline audio row: a premium user has no badge and opens the chapters view', () => {
-    mockQuota.userProfilePlan = 'pro';
-    const props = makeProps({ downloads: makeDownloads() });
+  test('has no Offline Audio row and no Premium badge', () => {
+    const props = makeProps({
+      downloads: {
+        supported: true,
+        chapters: [{ key: 'c1', label: 'One', depth: 0, startSection: 0, endSection: 1 }],
+        statusOf: () => 'complete',
+      },
+    });
     render(<TTSPlayerSheet {...props} />);
-    const row = screen.getByLabelText('Offline Audio');
+    expect(screen.queryByLabelText('Offline Audio')).toBeNull();
     expect(screen.queryByText('Premium')).toBeNull();
-    expect(screen.getByText('1 of 1 downloaded')).toBeTruthy();
-    fireEvent.click(row);
-    expect(screen.getByText('chapters-view')).toBeTruthy();
-    expect(routerPush).not.toHaveBeenCalled();
-  });
-
-  test('offline audio row: a free user sees a Premium badge and is routed to upgrade', () => {
-    mockQuota.userProfilePlan = 'free';
-    const props = makeProps({ downloads: makeDownloads() });
-    render(<TTSPlayerSheet {...props} />);
-    expect(screen.getByText('Premium')).toBeTruthy();
-    expect(screen.getByText('Download chapters for offline playback')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Offline Audio'));
-    expect(routerPush).toHaveBeenCalledWith(expect.stringMatching(/^\/user\?redirect=/));
-    expect(props.onClose).toHaveBeenCalled();
-    // The premium chapters view must not open for a free user.
-    expect(screen.queryByText('chapters-view')).toBeNull();
-  });
-
-  test('offline audio row: a signed-out user is routed to sign-in', () => {
-    mockAuth.user = null;
-    mockQuota.userProfilePlan = undefined;
-    const props = makeProps({ downloads: makeDownloads() });
-    render(<TTSPlayerSheet {...props} />);
-    expect(screen.getByText('Premium')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Offline Audio'));
-    expect(routerPush).toHaveBeenCalledWith(expect.stringContaining('/auth?redirect='));
-    expect(screen.queryByText('chapters-view')).toBeNull();
   });
 
   // Books with recorded narration (EPUB 3 Media Overlays) surface the narrator
@@ -675,17 +540,6 @@ describe('TTSPlayerSheet', () => {
     },
     ...voiceGroups,
   ];
-
-  test('offline audio row is hidden while the book own narration is playing', async () => {
-    const props = makeProps({
-      downloads: makeDownloads(),
-      onGetVoices: vi.fn().mockResolvedValue(narrationGroups),
-      onGetVoiceId: vi.fn().mockReturnValue('media-overlay'),
-    });
-    render(<TTSPlayerSheet {...props} />);
-    expect(await waitFor(() => screen.getByText('Jane Reader'))).toBeTruthy();
-    expect(screen.queryByLabelText('Offline Audio')).toBeNull();
-  });
 
   test('choosing the narrator records the per-book narration preference', async () => {
     const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(narrationGroups) });
@@ -719,43 +573,8 @@ describe('TTSPlayerSheet', () => {
     expect(viewSettings['ttsUseNarration']).toBeUndefined();
   });
 
-  test('premium voices show the plan that unlocks them', async () => {
+  test('a multilingual voice is badged at the row end and carries no plan badge', async () => {
     const groups = [
-      {
-        id: 'readest',
-        name: 'Readest Voice',
-        voices: [
-          { id: 'kokoro:zf_001', name: 'Zifang', lang: 'zh-CN', tier: 'plus' as const },
-          { id: 'omnivoice:xiaoyu', name: 'Xiaoyu', lang: 'zh-CN', tier: 'pro' as const },
-        ],
-      },
-      ...voiceGroups,
-    ];
-    render(<TTSPlayerSheet {...makeProps({ onGetVoices: vi.fn().mockResolvedValue(groups) })} />);
-    fireEvent.click(screen.getByLabelText('Voice'));
-    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /Readest Voice/ })));
-    const row = (name: string) => screen.getByText(name).closest('button')!;
-    expect((await waitFor(() => row('Xiaoyu'))).textContent).toBe('XiaoyuPro');
-    expect(row('Zifang').textContent).toBe('ZifangPlus');
-    fireEvent.click(screen.getByRole('button', { name: /Edge TTS/ }));
-    expect(row('Guy').textContent).toBe('Guy');
-  });
-
-  test('badges sit at the row end; a multilingual voice is badged, a locked one greyed', async () => {
-    const groups = [
-      {
-        id: 'readest',
-        name: 'Readest Voice',
-        voices: [
-          {
-            id: 'omnivoice:xiaoyu',
-            name: 'Xiaoyu',
-            lang: 'zh-CN',
-            tier: 'pro' as const,
-            disabled: true,
-          },
-        ],
-      },
       {
         id: 'edge-tts',
         name: 'Edge TTS',
@@ -772,11 +591,10 @@ describe('TTSPlayerSheet', () => {
     render(<TTSPlayerSheet {...makeProps({ onGetVoices: vi.fn().mockResolvedValue(groups) })} />);
     fireEvent.click(screen.getByLabelText('Voice'));
     const row = (name: string) => screen.getAllByText(name).at(-1)!.closest('button')!;
-    expect((await waitFor(() => row('Xiaoyu'))).innerHTML).toContain('text-base-content/40');
-    expect(screen.getByText('Pro').className).toContain('ms-auto');
-    fireEvent.click(screen.getByRole('button', { name: /Edge TTS/ }));
-    expect(row('Ava').textContent).toBe('AvaMultilingual');
+    expect((await waitFor(() => row('Ava'))).textContent).toBe('AvaMultilingual');
     expect(screen.getByText('Multilingual').className).toContain('ms-auto');
+    expect(screen.queryByText('Plus')).toBeNull();
+    expect(screen.queryByText('Pro')).toBeNull();
   });
 
   test('voice groups form an accordion opened on the current voice, foldable', async () => {
@@ -813,56 +631,6 @@ describe('TTSPlayerSheet', () => {
     expect(edge.className).toContain('font-semibold');
     expect(kokoro.textContent).not.toContain('af_heart');
     expect(kokoro.className).not.toContain('font-semibold');
-  });
-
-  test('a Readest voice the plan lacks sends the reader to upgrade', async () => {
-    const groups = [
-      {
-        id: 'readest-tts',
-        name: 'Readest Voice',
-        voices: [
-          {
-            id: 'omnivoice:clara',
-            name: 'Clara',
-            lang: 'en-US',
-            tier: 'pro' as const,
-            disabled: true,
-          },
-        ],
-      },
-    ];
-    const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(groups) });
-    render(<TTSPlayerSheet {...props} />);
-    fireEvent.click(screen.getByLabelText('Voice'));
-    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /^ClaraPro$/ })));
-    expect(props.onSetVoice).not.toHaveBeenCalled();
-    expect(routerPush).toHaveBeenCalledWith(expect.stringMatching(/^\/user\?redirect=/));
-    expect(props.onClose).toHaveBeenCalled();
-  });
-
-  test('a signed-out reader tapping a Readest voice is sent to sign in', async () => {
-    mockAuth.user = null;
-    const groups = [
-      {
-        id: 'readest-tts',
-        name: 'Readest Voice',
-        voices: [
-          {
-            id: 'kokoro:af_heart',
-            name: 'Heart',
-            lang: 'en-US',
-            tier: 'plus' as const,
-            disabled: true,
-          },
-        ],
-      },
-    ];
-    const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(groups) });
-    render(<TTSPlayerSheet {...props} />);
-    fireEvent.click(screen.getByLabelText('Voice'));
-    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /^HeartPlus$/ })));
-    expect(props.onSetVoice).not.toHaveBeenCalled();
-    expect(routerPush).toHaveBeenCalledWith(expect.stringMatching(/^\/auth/));
   });
 
   test('reopening the sheet returns to the main view', async () => {
