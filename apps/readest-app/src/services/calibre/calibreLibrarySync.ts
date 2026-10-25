@@ -110,7 +110,18 @@ export const reconcileCalibreBooks = (
       continue;
     }
     const live = rows.find((r) => !r.deletedAt);
-    if (!live || live.downloadedAt) continue;
+    if (!live) {
+      // A stub the sync removed comes back with the book; one the user deleted stays deleted.
+      if (!rows.every((r) => r.calibre?.removedBySync && !r.downloadedAt)) continue;
+      const fresh = buildCalibreStub(calibreBook, libraryKey, now);
+      if (!fresh) continue;
+      const old = rows.reduce((a, b) => (b.updatedAt > a.updatedAt ? b : a));
+      const revived: Book = { ...old, ...fresh, createdAt: old.createdAt, deletedAt: null };
+      replace(old, revived);
+      added.push(revived);
+      continue;
+    }
+    if (live.downloadedAt) continue;
     if (live.calibre!.lastModified === calibreBook.lastModified) continue;
     const fresh = buildCalibreStub(calibreBook, libraryKey, now);
     if (!fresh) continue;
@@ -135,7 +146,12 @@ export const reconcileCalibreBooks = (
     if (seen.has(id)) continue;
     for (const row of rows) {
       if (row.deletedAt || row.downloadedAt) continue;
-      const gone: Book = { ...row, deletedAt: now, updatedAt: now };
+      const gone: Book = {
+        ...row,
+        deletedAt: now,
+        updatedAt: now,
+        calibre: { ...row.calibre!, removedBySync: true },
+      };
       replace(row, gone);
       removed.push(gone);
     }
@@ -152,6 +168,11 @@ export const dropCalibreStubs = (
 ): Book[] =>
   library.map((book) =>
     isCalibreStub(book) && !book.deletedAt && book.calibre!.libraryKey !== keepLibraryKey
-      ? { ...book, deletedAt: now, updatedAt: now }
+      ? {
+          ...book,
+          deletedAt: now,
+          updatedAt: now,
+          calibre: { ...book.calibre!, removedBySync: true },
+        }
       : book,
   );

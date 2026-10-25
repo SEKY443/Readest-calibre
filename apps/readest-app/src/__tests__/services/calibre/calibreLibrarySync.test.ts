@@ -146,6 +146,48 @@ describe('reconcileCalibreBooks', () => {
     expect(next.books).toHaveLength(1);
   });
 
+  it('brings the books back when the same library is disconnected and connected again', () => {
+    const { books } = reconcileCalibreBooks(
+      [],
+      [dune, { ...dune, id: 3, path: 'a/b (3)' }],
+      KEY,
+      1000,
+    );
+    const disconnected = dropCalibreStubs(books, null, 1500);
+    const next = reconcileCalibreBooks(
+      disconnected,
+      [dune, { ...dune, id: 3, path: 'a/b (3)' }],
+      KEY,
+      2000,
+    );
+
+    const live = next.books.filter((b) => !b.deletedAt);
+    expect(live.map((b) => b.hash).sort()).toEqual(books.map((b) => b.hash).sort());
+    expect(next.added).toHaveLength(2);
+    // The same row comes back; the library does not fill up with copies.
+    expect(next.books).toHaveLength(2);
+  });
+
+  it('brings a book back when it returns to Calibre after leaving it', () => {
+    const { books } = reconcileCalibreBooks([], [dune], KEY, 1000);
+    const gone = reconcileCalibreBooks(books, [], KEY, 2000);
+    expect(gone.books[0]!.deletedAt).toBe(2000);
+
+    const back = reconcileCalibreBooks(gone.books, [dune], KEY, 3000);
+    expect(back.books).toHaveLength(1);
+    expect(back.books[0]!.deletedAt).toBeFalsy();
+    expect(back.added).toHaveLength(1);
+  });
+
+  it('still keeps a stub the user deleted deleted after a disconnect and reconnect', () => {
+    const { books } = reconcileCalibreBooks([], [dune], KEY, 1000);
+    const deleted: Book = { ...books[0]!, deletedAt: 1200 };
+    const disconnected = dropCalibreStubs([deleted], null, 1500);
+    const next = reconcileCalibreBooks(disconnected, [dune], KEY, 2000);
+    expect(next.added).toHaveLength(0);
+    expect(next.books[0]!.deletedAt).toBeTruthy();
+  });
+
   it("leaves local books and other libraries' books alone", () => {
     const local = {
       hash: 'x',

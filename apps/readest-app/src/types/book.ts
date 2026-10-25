@@ -109,6 +109,8 @@ export interface CalibreBookRef {
   fileName: string;
   /** Calibre's last-modified stamp, to notice metadata changes. */
   lastModified?: string;
+  /** Set on a stub the sync removed (disconnected, other library, gone from Calibre), not one the user deleted. */
+  removedBySync?: boolean;
 }
 
 export interface Book {
