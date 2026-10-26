@@ -147,8 +147,8 @@ export const prepareZhuyinRuby = (doc: Document): number => {
 
 /**
  * The stylesheet that goes with the markup above; only needed in vertical text.
- * Ruby sits to the right of the column (`over` in a vertical line), for furigana
- * and Bopomofo alike. A Bopomofo syllable is its letters stacked in a column with
+ * Ruby sits to the right of the column (`over` in a vertical line, the browser's
+ * default, which a book may change), for furigana and Bopomofo alike. A Bopomofo syllable is its letters stacked in a column with
  * the tone mark beside the last letter, in a strip that every syllable reserves, so
  * the annotation column keeps one width; the light tone ˙ stands above the letters.
  */
@@ -158,9 +158,6 @@ export const VERTICAL_TEXT_CSS = `
   }
   [data-tcy='upright'] {
     text-orientation: upright;
-  }
-  ruby {
-    ruby-position: over;
   }
   rt.zy-rt {
     text-orientation: upright;
