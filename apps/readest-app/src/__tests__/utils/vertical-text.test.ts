@@ -26,9 +26,10 @@ describe('findTateChuYoko', () => {
     expect(findTateChuYoko('怎麼?!可能??').map((r) => r.kind)).toEqual(['combine', 'combine']);
   });
 
-  it('stands a lone digit or a run of three or more upright instead of rotating it', () => {
+  it('combines two or three digits, stands a lone digit upright and leaves four or more to turn', () => {
     expect(findTateChuYoko('第5章')).toEqual([{ start: 1, end: 2, kind: 'upright' }]);
-    expect(findTateChuYoko('西元2024年')).toEqual([{ start: 2, end: 6, kind: 'upright' }]);
+    expect(findTateChuYoko('共123人')).toEqual([{ start: 1, end: 4, kind: 'combine' }]);
+    expect(findTateChuYoko('西元2024年')).toEqual([]);
   });
 
   it('leaves numbers that belong to a longer token to the browser', () => {
@@ -37,20 +38,33 @@ describe('findTateChuYoko', () => {
     }
   });
 
-  it('combines a two- or three-letter Latin abbreviation into one cell', () => {
-    expect(findTateChuYoko('電視TV和km、kg')).toEqual([
-      { start: 2, end: 4, kind: 'combine' },
-      { start: 5, end: 7, kind: 'combine' },
-      { start: 8, end: 10, kind: 'combine' },
+  it('stands capital acronyms and single letters upright, one per cell', () => {
+    expect(findTateChuYoko('GDP成長')).toEqual([{ start: 0, end: 3, kind: 'upright' }]);
+    expect(findTateChuYoko('用USB線')).toEqual([{ start: 1, end: 4, kind: 'upright' }]);
+    expect(findTateChuYoko('A型血')).toEqual([{ start: 0, end: 1, kind: 'upright' }]);
+  });
+
+  it('combines a short lowercase unit or mixed-case abbreviation into one cell', () => {
+    expect(findTateChuYoko('跑了 km、kg')).toEqual([
+      { start: 3, end: 5, kind: 'combine' },
+      { start: 6, end: 8, kind: 'combine' },
     ]);
-    expect(findTateChuYoko('用了USB線')).toEqual([{ start: 2, end: 5, kind: 'combine' }]);
+  });
+
+  it('leaves longer words to lie on their side, as Latin words are set in vertical text', () => {
+    for (const text of ['iPhone', 'hello', 'Windows 11']) {
+      expect(
+        findTateChuYoko(text).filter((r) => /[A-Za-z]/.test(text.slice(r.start, r.end))),
+        text,
+      ).toEqual([]);
+    }
   });
 
   it('does not pick two- or three-letter words out of an English phrase', () => {
     for (const text of ['他說 I love you', 'to be or not to be', 'Hello to you']) {
       expect(findTateChuYoko(text), text).toEqual([]);
     }
-    expect(findTateChuYoko('接 TV 看')).toEqual([{ start: 2, end: 4, kind: 'combine' }]);
+    expect(findTateChuYoko('接 TV 看')).toEqual([{ start: 2, end: 4, kind: 'upright' }]);
   });
 
   it('leaves a number with its unit alone, as it is one token for the browser', () => {
@@ -58,7 +72,7 @@ describe('findTateChuYoko', () => {
   });
 
   it('leaves a single letter and longer words to the browser, which turns them sideways', () => {
-    for (const text of ['A', 'iPhone', 'hello world', 'e.g.', "it's", 'don’t', 'x86', 'A4']) {
+    for (const text of ['hello world', 'e.g.', "it's", 'don’t', 'x86', 'A4']) {
       expect(
         findTateChuYoko(text).filter((r) => /[A-Za-z]/.test(text.slice(r.start, r.end))),
         text,
@@ -75,11 +89,10 @@ describe('applyTateChuYoko', () => {
   it('wraps each run in a marked span and keeps the text exactly', () => {
     const doc = parse('<body><p>民國99年第5章共2024字</p></body>');
     const before = doc.body.textContent;
-    expect(applyTateChuYoko(doc)).toBe(3);
+    expect(applyTateChuYoko(doc)).toBe(2);
     expect(wrapped(doc)).toEqual([
       ['combine', '99'],
       ['upright', '5'],
-      ['upright', '2024'],
     ]);
     expect(doc.body.textContent).toBe(before);
   });

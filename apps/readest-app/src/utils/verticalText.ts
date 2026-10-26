@@ -18,30 +18,42 @@ export interface TcyRun {
 // A run of ASCII digits that is a number on its own. Digits that belong to a longer
 // token (3.14, 1,000, 10:30, A4, No.5, 50%, 2024-01-02) stay with the browser.
 const DIGITS = /(?<![0-9A-Za-z.,:/%+\-])[0-9]+(?![0-9A-Za-z.,:/%+\-])/g;
-// A two- or three-letter Latin abbreviation (TV, km, USB) on its own. A single letter or
-// a longer word is left to lie on its side, which is how Latin is set in vertical text,
-// and so are the words of an English phrase.
-const ABBREVIATIONS =
-  /(?<![0-9A-Za-z.,:/%+\-'’]|[A-Za-z]\s)[A-Za-z]{2,3}(?![0-9A-Za-z.,:/%+\-'’]|\s[A-Za-z])/g;
+// A Latin word of one to five letters on its own, not in an English phrase and not part
+// of a longer token. Longer words are left to lie on their side.
+const LATIN =
+  /(?<![0-9A-Za-z.,:/%+\-'’]|[A-Za-z]\s)[A-Za-z]{1,5}(?![0-9A-Za-z.,:/%+\-'’]|\s[A-Za-z])/g;
 // Two ASCII punctuation marks that Chromium would turn sideways.
 const PAIRS = /!!|!\?|\?!|\?\?/g;
 
 /**
- * Runs of `text` that need tate-chu-yoko treatment in vertical text: two digits,
- * short Latin abbreviations and the exclamation pairs share one cell; a single digit or three or more digits
- * stand upright, one per cell, instead of lying on their side.
+ * Runs of `text` that need tate-chu-yoko treatment in vertical text. This follows the
+ * W3C requirements for Chinese text layout (CLREQ 2.1.3):
+ *  - two or three digits share one cell; a lone digit stands upright; four or more
+ *    digits are left to the browser, which turns them 90° clockwise;
+ *  - a capital acronym (GDP, USB) or a lone letter stands upright, one per cell;
+ *  - longer words are left to turn sideways, and so are the words of an English phrase;
+ *  - !! !? ?! ?? share one cell, as vertical text is set in Taiwan.
+ * A short lowercase or mixed-case abbreviation (km, kg) also shares one cell, as in
+ * Japanese typesetting, which CLREQ does not cover.
  */
 export const findTateChuYoko = (text: string): TcyRun[] => {
   const runs: TcyRun[] = [];
   for (const m of text.matchAll(DIGITS)) {
+    const length = m[0].length;
+    if (length > 3) continue;
     runs.push({
       start: m.index,
-      end: m.index + m[0].length,
-      kind: m[0].length === 2 ? 'combine' : 'upright',
+      end: m.index + length,
+      kind: length === 1 ? 'upright' : 'combine',
     });
   }
-  for (const m of text.matchAll(ABBREVIATIONS)) {
-    runs.push({ start: m.index, end: m.index + m[0].length, kind: 'combine' });
+  for (const m of text.matchAll(LATIN)) {
+    const word = m[0];
+    if (word.length === 1 || /^[A-Z]+$/.test(word)) {
+      runs.push({ start: m.index, end: m.index + word.length, kind: 'upright' });
+    } else if (word.length <= 3) {
+      runs.push({ start: m.index, end: m.index + word.length, kind: 'combine' });
+    }
   }
   for (const m of text.matchAll(PAIRS)) {
     runs.push({ start: m.index, end: m.index + 2, kind: 'combine' });
