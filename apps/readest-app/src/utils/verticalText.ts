@@ -216,3 +216,29 @@ export const removeTateChuYoko = (doc: Document): number => {
   for (const parent of parents) parent.normalize();
   return spans.length;
 };
+
+// Unicode has one character for each exclamation and question pair, set in one cell.
+const PAIR_TO_CHARACTER: Record<string, string> = { '!!': '‼', '??': '⁇', '?!': '⁈', '!?': '⁉' };
+const CHARACTER_TO_PAIR: Record<string, string> = { '‼': '!!', '⁇': '??', '⁈': '?!', '⁉': '!?' };
+// One ordinary mark for a speech engine, so the spoken text keeps the length of the page text
+// (the word being read is found by character position).
+const CHARACTER_TO_SPOKEN: Record<string, string> = { '‼': '!', '⁇': '?', '⁈': '?', '⁉': '!' };
+
+// Markup and text that is not prose: a match of this is copied as it is, the rest is text.
+const NOT_TEXT =
+  /(<(script|style|pre|code|kbd|samp)\b[\s\S]*?<\/\2>|<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<[^>]*>)|([^<]+)/gi;
+const PAIR_IN_TEXT = /(?<![!?])(?:!!|\?\?|\?!|!\?)(?![!?])/g;
+
+/** `!!` `??` `?!` `!?` in the text of an HTML section as ‼ ⁇ ⁈ ⁉; three or more marks stay. */
+export const pairsToCharacters = (html: string): string =>
+  html.replace(NOT_TEXT, (match, markup: string | undefined, _tag, text: string | undefined) =>
+    markup ? match : text!.replace(PAIR_IN_TEXT, (pair) => PAIR_TO_CHARACTER[pair]!),
+  );
+
+/** The reverse of {@link pairsToCharacters}, for text copied out of the book. */
+export const charactersToPairs = (text: string): string =>
+  text.replace(/[‼⁇⁈⁉]/g, (c) => CHARACTER_TO_PAIR[c]!);
+
+/** Pair characters as one ordinary mark each, the same length as the page text. */
+export const spokenPairs = (text: string): string =>
+  text.replace(/[‼⁇⁈⁉]/g, (c) => CHARACTER_TO_SPOKEN[c]!);

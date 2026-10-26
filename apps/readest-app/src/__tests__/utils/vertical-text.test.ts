@@ -4,8 +4,10 @@ import * as CFI from 'foliate-js/epubcfi.js';
 import {
   applyTateChuYoko,
   findTateChuYoko,
+  pairsToCharacters,
   prepareZhuyinRuby,
   removeTateChuYoko,
+  spokenPairs,
   splitZhuyin,
 } from '@/utils/verticalText';
 
@@ -212,5 +214,36 @@ describe('removeTateChuYoko', () => {
     applyTateChuYoko(doc);
     removeTateChuYoko(doc);
     expect(applyTateChuYoko(doc)).toBe(1);
+  });
+});
+
+describe('pairsToCharacters', () => {
+  it('turns the four exclamation and question pairs into their own characters', () => {
+    expect(pairsToCharacters('<p>真的!!還是?!對??嗎!?</p>')).toBe('<p>真的‼還是⁈對⁇嗎⁉</p>');
+  });
+
+  it('leaves three or more marks in a row alone, which take two cells', () => {
+    expect(pairsToCharacters('<p>什麼!!!還有???還?!?</p>')).toBe('<p>什麼!!!還有???還?!?</p>');
+  });
+
+  it('only touches text: tags, attributes, scripts, styles, comments, code and CDATA stay as they are', () => {
+    const html =
+      '<p title="a!!b" data-x="?!">好!!</p><script>if(a?!b){x!!y}</script><style>a{b:c !important;d:e??}</style>' +
+      '<!-- ?! --><pre>!!x</pre><code>y??</code><![CDATA[ !! ]]><kbd>?!</kbd>';
+    expect(pairsToCharacters(html)).toBe(html.replace('好!!', '好‼'));
+  });
+
+  it('can be run twice', () => {
+    const once = pairsToCharacters('<p>真的!!</p>');
+    expect(pairsToCharacters(once)).toBe(once);
+  });
+});
+
+describe('spokenPairs', () => {
+  it('gives a speech engine one ordinary mark in place of each pair character, same length', () => {
+    const text = '真的‼還是⁈對⁇嗎⁉';
+    const spoken = spokenPairs(text);
+    expect(spoken).toBe('真的!還是?對?嗎!');
+    expect(spoken).toHaveLength(text.length);
   });
 });

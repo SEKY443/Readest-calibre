@@ -1165,3 +1165,40 @@ describe('availableTransformers', () => {
     }
   });
 });
+
+describe('verticalPairsTransformer', () => {
+  const run = async (
+    content: string,
+    settings: Partial<ViewSettings>,
+    extra: Partial<TransformContext> = {},
+  ) => {
+    const { verticalPairsTransformer } = await import('@/services/transformers/verticalPairs');
+    return verticalPairsTransformer.transform(
+      makeCtx({ content, viewSettings: settings as ViewSettings, ...extra }),
+    );
+  };
+
+  test('has the correct name and is registered', async () => {
+    const { verticalPairsTransformer } = await import('@/services/transformers/verticalPairs');
+    const { availableTransformers } = await import('@/services/transformers');
+    expect(verticalPairsTransformer.name).toBe('verticalPairs');
+    expect(availableTransformers).toContain(verticalPairsTransformer);
+  });
+
+  test('changes the pairs in vertical text', async () => {
+    expect(await run('<p>真的!!</p>', { vertical: true })).toBe('<p>真的‼</p>');
+  });
+
+  test('leaves horizontal text and a switched-off setting alone', async () => {
+    expect(await run('<p>真的!!</p>', { vertical: false })).toBe('<p>真的!!</p>');
+    expect(await run('<p>真的!!</p>', { vertical: true, verticalTateChuYoko: false })).toBe(
+      '<p>真的!!</p>',
+    );
+  });
+
+  test('puts the pairs back when asked to reverse, for notes and the clipboard', async () => {
+    expect(await run('真的‼是⁈', { vertical: true }, { reversePunctuationTransform: true })).toBe(
+      '真的!!是?!',
+    );
+  });
+});

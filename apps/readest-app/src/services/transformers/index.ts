@@ -10,10 +10,12 @@ import { proofreadTransformer } from './proofread';
 import { warichuTransformer } from './warichu';
 import { nbspTransformer } from './nbsp';
 import { epubSwitchTransformer } from './epubSwitch';
+import { verticalPairsTransformer } from './verticalPairs';
 
 export const availableTransformers: Transformer[] = [
   epubSwitchTransformer,
   punctuationTransformer,
+  verticalPairsTransformer,
   footnoteTransformer,
   languageTransformer,
   styleTransformer,

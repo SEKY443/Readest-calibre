@@ -347,6 +347,7 @@ const FoliateViewer: React.FC<{
                 'epubSwitch',
                 'style',
                 'punctuation',
+                'verticalPairs',
                 'footnote',
                 'whitespace',
                 'language',

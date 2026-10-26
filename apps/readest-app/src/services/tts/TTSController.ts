@@ -26,6 +26,7 @@ import { estimateSentenceSeconds, hydrateProvisionalDurations } from './ttsDurat
 import { TTSUtils } from './TTSUtils';
 import { TTSClient } from './TTSClient';
 import { startAudioKeepAlive, stopAudioKeepAlive } from './WebAudioPlayer';
+import { spokenPairs } from '@/utils/verticalText';
 import { isValidLang } from '@/utils/lang';
 import { normalizeLyricText } from '@/utils/ttsLyrics';
 import {
@@ -1588,6 +1589,8 @@ export class TTSController extends EventTarget {
       .replace(/……/g, '  ')
       .replace(/\*/g, ' ')
       .replace(/·/g, ' ');
+    // ‼ ⁇ ⁈ ⁉ are one cell on the page, but a speech engine should get an ordinary mark.
+    ssml = spokenPairs(ssml);
 
     if (this.ttsTargetLang) {
       ssml = filterSSMLWithLang(ssml, this.ttsTargetLang);

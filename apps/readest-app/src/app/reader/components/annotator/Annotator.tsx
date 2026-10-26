@@ -448,7 +448,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
       userLocale: getLocale(),
       content: '',
       isFixedLayout: bookData.isFixedLayout,
-      transformers: ['punctuation'],
+      transformers: ['punctuation', 'verticalPairs'],
       reversePunctuationTransform: true,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
