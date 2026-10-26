@@ -1,3 +1,4 @@
+import { applyTateChuYoko, removeTateChuYoko } from '@/utils/verticalText';
 import React, { useEffect, useState } from 'react';
 import { MdOutlineAutoMode, MdOutlineScreenRotation } from 'react-icons/md';
 import { MdOutlineTextRotationNone, MdTextRotateVertical } from 'react-icons/md';
@@ -73,6 +74,7 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
   const [overrideLayout, setOverrideLayout] = useState(viewSettings.overrideLayout);
   const [useBookLayout, setUseBookLayout] = useState(viewSettings.useBookLayout);
   const [doubleBorder, setDoubleBorder] = useState(viewSettings.doubleBorder);
+  const [tateChuYoko, setTateChuYoko] = useState(viewSettings.verticalTateChuYoko ?? true);
   const [borderColor, setBorderColor] = useState(viewSettings.borderColor);
   const [showHeader, setShowHeader] = useState(viewSettings.showHeader);
   const [showFooter, setShowFooter] = useState(viewSettings.showFooter);
@@ -144,6 +146,7 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
       overrideLayout: setOverrideLayout,
       useBookLayout: setUseBookLayout,
       doubleBorder: setDoubleBorder,
+      verticalTateChuYoko: setTateChuYoko,
       borderColor: setBorderColor,
       showHeader: setShowHeader,
       showFooter: setShowFooter,
@@ -372,6 +375,17 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
   }, [useBookLayout]);
 
   useEffect(() => {
+    if (tateChuYoko === (viewSettings.verticalTateChuYoko ?? true)) return;
+    saveViewSettings(envConfig, bookKey, 'verticalTateChuYoko', tateChuYoko, false, false);
+    // The sections already on screen are marked (or cleaned) in place.
+    view?.renderer.getContents?.().forEach(({ doc }) => {
+      if (tateChuYoko) applyTateChuYoko(doc);
+      else removeTateChuYoko(doc);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tateChuYoko]);
+
+  useEffect(() => {
     if (doubleBorder === viewSettings.doubleBorder) return;
     saveViewSettings(envConfig, bookKey, 'doubleBorder', doubleBorder, false, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -588,6 +602,19 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
             </button>
           </div>
         </div>
+      )}
+
+      {isVertical && (
+        <BoxedList title={_('Vertical Text')} data-setting-id='settings.layout.verticalText'>
+          <SettingsSwitchRow
+            label={_('Combine Digits in Vertical Text')}
+            description={_(
+              'Set two digits, short Latin abbreviations and !! ?! pairs in one cell, and stand other digits upright',
+            )}
+            checked={tateChuYoko}
+            onChange={() => setTateChuYoko(!tateChuYoko)}
+          />
+        </BoxedList>
       )}
 
       {viewSettings.vertical && (

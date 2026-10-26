@@ -18,12 +18,17 @@ export interface TcyRun {
 // A run of ASCII digits that is a number on its own. Digits that belong to a longer
 // token (3.14, 1,000, 10:30, A4, No.5, 50%, 2024-01-02) stay with the browser.
 const DIGITS = /(?<![0-9A-Za-z.,:/%+\-])[0-9]+(?![0-9A-Za-z.,:/%+\-])/g;
+// A two- or three-letter Latin abbreviation (TV, km, USB) on its own. A single letter or
+// a longer word is left to lie on its side, which is how Latin is set in vertical text,
+// and so are the words of an English phrase.
+const ABBREVIATIONS =
+  /(?<![0-9A-Za-z.,:/%+\-'’]|[A-Za-z]\s)[A-Za-z]{2,3}(?![0-9A-Za-z.,:/%+\-'’]|\s[A-Za-z])/g;
 // Two ASCII punctuation marks that Chromium would turn sideways.
 const PAIRS = /!!|!\?|\?!|\?\?/g;
 
 /**
- * Runs of `text` that need tate-chu-yoko treatment in vertical text: two digits
- * and the exclamation pairs share one cell; a single digit or three or more digits
+ * Runs of `text` that need tate-chu-yoko treatment in vertical text: two digits,
+ * short Latin abbreviations and the exclamation pairs share one cell; a single digit or three or more digits
  * stand upright, one per cell, instead of lying on their side.
  */
 export const findTateChuYoko = (text: string): TcyRun[] => {
@@ -34,6 +39,9 @@ export const findTateChuYoko = (text: string): TcyRun[] => {
       end: m.index + m[0].length,
       kind: m[0].length === 2 ? 'combine' : 'upright',
     });
+  }
+  for (const m of text.matchAll(ABBREVIATIONS)) {
+    runs.push({ start: m.index, end: m.index + m[0].length, kind: 'combine' });
   }
   for (const m of text.matchAll(PAIRS)) {
     runs.push({ start: m.index, end: m.index + 2, kind: 'combine' });
@@ -178,3 +186,15 @@ export const VERTICAL_TEXT_CSS = `
     transform: translateY(0.32em);
   }
 `;
+
+/** Undo {@link applyTateChuYoko}: unwrap every marked run and join the text back. Returns how many. */
+export const removeTateChuYoko = (doc: Document): number => {
+  const spans = Array.from(doc.querySelectorAll('span[data-tcy][cfi-skip]'));
+  const parents = new Set<Node>();
+  for (const span of spans) {
+    if (span.parentNode) parents.add(span.parentNode);
+    span.replaceWith(...Array.from(span.childNodes));
+  }
+  for (const parent of parents) parent.normalize();
+  return spans.length;
+};

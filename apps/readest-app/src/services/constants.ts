@@ -478,6 +478,7 @@ export const DEFAULT_VIEW_CONFIG: ViewConfig = {
   showTOCThumbnails: true,
 
   doubleBorder: false,
+  verticalTateChuYoko: true,
   borderColor: 'red',
 
   showHeader: true,

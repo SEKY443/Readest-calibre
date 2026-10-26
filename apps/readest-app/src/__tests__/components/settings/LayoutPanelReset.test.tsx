@@ -57,4 +57,19 @@ describe('LayoutPanel reset', () => {
     const setters = resetToDefaults.mock.calls[0]![0] as Record<string, unknown>;
     expect(setters['columnGapPx']).toBeTypeOf('function');
   });
+
+  it('resets the vertical tate-chu-yoko switch too', () => {
+    let reset: () => void = () => {};
+    render(
+      <LayoutPanel
+        bookKey='book-1'
+        onRegisterReset={(fn: () => void) => {
+          reset = fn;
+        }}
+      />,
+    );
+    reset();
+    const setters = resetToDefaults.mock.calls[0]![0] as Record<string, unknown>;
+    expect(setters['verticalTateChuYoko']).toBeTypeOf('function');
+  });
 });

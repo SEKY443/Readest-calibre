@@ -1566,5 +1566,8 @@
   "Disable Volume-Key Page Turning": "停用音量鍵翻頁",
   "While Read Aloud is playing or paused, volume keys only change the volume": "朗讀播放或暫停時，音量鍵只調整音量",
   "This book is protected by DRM and cannot be opened": "這本書受 DRM 保護，無法開啟",
-  "Use https:// unless the server is on your home network": "除非伺服器在家中的網路，否則請使用 https://"
+  "Use https:// unless the server is on your home network": "除非伺服器在家中的網路，否則請使用 https://",
+  "Vertical Text": "直排文字",
+  "Combine Digits in Vertical Text": "直排時數字合一格（縱中橫）",
+  "Set two digits, short Latin abbreviations and !! ?! pairs in one cell, and stand other digits upright": "兩位數字、短英文縮寫和 !! ?! 並排在同一格，其餘數字直立"
 }

@@ -387,6 +387,9 @@ export interface ViewConfig {
   showTOCThumbnails: boolean;
 
   doubleBorder: boolean;
+  // Vertical text: set two digits, short Latin abbreviations and !! ?! pairs in one cell,
+  // and stand other digits upright (tate-chu-yoko).
+  verticalTateChuYoko: boolean;
   borderColor: string;
 
   showHeader: boolean;

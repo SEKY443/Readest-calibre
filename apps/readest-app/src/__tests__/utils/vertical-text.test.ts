@@ -5,6 +5,7 @@ import {
   applyTateChuYoko,
   findTateChuYoko,
   prepareZhuyinRuby,
+  removeTateChuYoko,
   splitZhuyin,
 } from '@/utils/verticalText';
 
@@ -33,6 +34,35 @@ describe('findTateChuYoko', () => {
   it('leaves numbers that belong to a longer token to the browser', () => {
     for (const text of ['3.14', '1,000', '10:30', 'A4', 'No.5', '50%', '2024-01-02', 'x86']) {
       expect(findTateChuYoko(text), text).toEqual([]);
+    }
+  });
+
+  it('combines a two- or three-letter Latin abbreviation into one cell', () => {
+    expect(findTateChuYoko('電視TV和km、kg')).toEqual([
+      { start: 2, end: 4, kind: 'combine' },
+      { start: 5, end: 7, kind: 'combine' },
+      { start: 8, end: 10, kind: 'combine' },
+    ]);
+    expect(findTateChuYoko('用了USB線')).toEqual([{ start: 2, end: 5, kind: 'combine' }]);
+  });
+
+  it('does not pick two- or three-letter words out of an English phrase', () => {
+    for (const text of ['他說 I love you', 'to be or not to be', 'Hello to you']) {
+      expect(findTateChuYoko(text), text).toEqual([]);
+    }
+    expect(findTateChuYoko('接 TV 看')).toEqual([{ start: 2, end: 4, kind: 'combine' }]);
+  });
+
+  it('leaves a number with its unit alone, as it is one token for the browser', () => {
+    expect(findTateChuYoko('跑了50km，重3kg')).toEqual([]);
+  });
+
+  it('leaves a single letter and longer words to the browser, which turns them sideways', () => {
+    for (const text of ['A', 'iPhone', 'hello world', 'e.g.', "it's", 'don’t', 'x86', 'A4']) {
+      expect(
+        findTateChuYoko(text).filter((r) => /[A-Za-z]/.test(text.slice(r.start, r.end))),
+        text,
+      ).toEqual([]);
     }
   });
 
@@ -149,5 +179,25 @@ describe('prepareZhuyinRuby', () => {
     prepareZhuyinRuby(doc);
     expect(prepareZhuyinRuby(doc)).toBe(0);
     expect(doc.querySelectorAll('.zy')).toHaveLength(1);
+  });
+});
+
+describe('removeTateChuYoko', () => {
+  it('puts the text back as the book had it', () => {
+    const html = '<body><p id="p">民國99年第5章共2024字TV</p></body>';
+    const doc = parse(html);
+    applyTateChuYoko(doc);
+    expect(doc.querySelectorAll('[data-tcy]').length).toBeGreaterThan(0);
+    expect(removeTateChuYoko(doc)).toBeGreaterThan(0);
+    expect(doc.querySelector('[data-tcy]')).toBeNull();
+    expect(doc.getElementById('p')!.childNodes).toHaveLength(1);
+    expect(doc.body.innerHTML).toBe(parse(html).body.innerHTML);
+  });
+
+  it('can be applied again afterwards', () => {
+    const doc = parse('<body><p>民國99年</p></body>');
+    applyTateChuYoko(doc);
+    removeTateChuYoko(doc);
+    expect(applyTateChuYoko(doc)).toBe(1);
   });
 });

@@ -434,7 +434,7 @@ const FoliateViewer: React.FC<{
       applyThemeModeClass(detail.doc, isDarkMode);
       applyScrollModeClass(detail.doc, viewSettings.scrolled || false);
       prepareZhuyinRuby(detail.doc);
-      if (newVertical) applyTateChuYoko(detail.doc);
+      if (newVertical && viewSettings.verticalTateChuYoko !== false) applyTateChuYoko(detail.doc);
       applyEinkModeAttribute(detail.doc, viewSettings.isEink || false);
       applyScrollbarStyle(document, viewSettings.hideScrollbar || false);
       keepTextAlignment(detail.doc);
