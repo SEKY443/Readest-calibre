@@ -7,7 +7,8 @@
 // pointing at the same text; and `textContent` stays exactly as the book has it, so
 // search and read aloud see the same thing.
 
-export type TcyKind = 'combine' | 'upright';
+/** `pair` is a combined !! ?! !? ??, which sits right of center like a single mark. */
+export type TcyKind = 'combine' | 'upright' | 'pair';
 
 export interface TcyRun {
   start: number;
@@ -56,7 +57,7 @@ export const findTateChuYoko = (text: string): TcyRun[] => {
     }
   }
   for (const m of text.matchAll(PAIRS)) {
-    runs.push({ start: m.index, end: m.index + 2, kind: 'combine' });
+    runs.push({ start: m.index, end: m.index + 2, kind: 'pair' });
   }
   return runs.sort((a, b) => a.start - b.start);
 };
@@ -173,8 +174,13 @@ export const prepareZhuyinRuby = (doc: Document): number => {
  * the annotation column keeps one width; the light tone ˙ stands above the letters.
  */
 export const VERTICAL_TEXT_CSS = `
-  [data-tcy='combine'] {
+  [data-tcy='combine'],
+  [data-tcy='pair'] {
     text-combine-upright: all;
+  }
+  [data-tcy='pair'] {
+    position: relative;
+    left: 0.16em;
   }
   [data-tcy='upright'] {
     text-orientation: upright;

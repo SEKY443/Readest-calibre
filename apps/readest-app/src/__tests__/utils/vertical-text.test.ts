@@ -17,13 +17,13 @@ const wrapped = (doc: Document) =>
   ]);
 
 describe('findTateChuYoko', () => {
-  it('combines two digits and the two-character exclamation pairs into one cell', () => {
+  it('combines two digits into one cell, and the exclamation pairs into one cell set to the right', () => {
     expect(findTateChuYoko('民國99年，真的!!還是!?')).toEqual([
       { start: 2, end: 4, kind: 'combine' },
-      { start: 8, end: 10, kind: 'combine' },
-      { start: 12, end: 14, kind: 'combine' },
+      { start: 8, end: 10, kind: 'pair' },
+      { start: 12, end: 14, kind: 'pair' },
     ]);
-    expect(findTateChuYoko('怎麼?!可能??').map((r) => r.kind)).toEqual(['combine', 'combine']);
+    expect(findTateChuYoko('怎麼?!可能??').map((r) => r.kind)).toEqual(['pair', 'pair']);
   });
 
   it('combines two or three digits, stands a lone digit upright and leaves four or more to turn', () => {

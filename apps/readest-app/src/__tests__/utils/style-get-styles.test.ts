@@ -328,6 +328,8 @@ describe('getLayoutStyles branches (via getStyles)', () => {
     const vertical = getStyles(makeViewSettings({ vertical: true }), theme);
     expect(vertical).toContain("[data-tcy='combine']");
     expect(vertical).toContain('text-combine-upright: all');
+    // A combined !! or ?! sits right of center, like a single mark in vertical text.
+    expect(vertical).toMatch(/\[data-tcy='pair'\]\s*\{[^}]*left:\s*0\.\d+em/);
     expect(vertical).toContain('rt.zy-rt');
     const horizontal = getStyles(makeViewSettings({ vertical: false }), theme);
     expect(horizontal).not.toContain('data-tcy');
