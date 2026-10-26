@@ -1,0 +1,183 @@
+// Vertical-text typesetting that CSS alone cannot do in Chromium: tate-chu-yoko
+// (縦中横, digits and exclamation pairs set horizontally inside one cell) and the
+// tone marks of Bopomofo (注音) ruby.
+//
+// Both are done by marking the text, never by changing it: every wrapper carries
+// `cfi-skip`, which hides it from CFIs, so reading positions and annotations keep
+// pointing at the same text; and `textContent` stays exactly as the book has it, so
+// search and read aloud see the same thing.
+
+export type TcyKind = 'combine' | 'upright';
+
+export interface TcyRun {
+  start: number;
+  end: number;
+  kind: TcyKind;
+}
+
+// A run of ASCII digits that is a number on its own. Digits that belong to a longer
+// token (3.14, 1,000, 10:30, A4, No.5, 50%, 2024-01-02) stay with the browser.
+const DIGITS = /(?<![0-9A-Za-z.,:/%+\-])[0-9]+(?![0-9A-Za-z.,:/%+\-])/g;
+// Two ASCII punctuation marks that Chromium would turn sideways.
+const PAIRS = /!!|!\?|\?!|\?\?/g;
+
+/**
+ * Runs of `text` that need tate-chu-yoko treatment in vertical text: two digits
+ * and the exclamation pairs share one cell; a single digit or three or more digits
+ * stand upright, one per cell, instead of lying on their side.
+ */
+export const findTateChuYoko = (text: string): TcyRun[] => {
+  const runs: TcyRun[] = [];
+  for (const m of text.matchAll(DIGITS)) {
+    runs.push({
+      start: m.index,
+      end: m.index + m[0].length,
+      kind: m[0].length === 2 ? 'combine' : 'upright',
+    });
+  }
+  for (const m of text.matchAll(PAIRS)) {
+    runs.push({ start: m.index, end: m.index + 2, kind: 'combine' });
+  }
+  return runs.sort((a, b) => a.start - b.start);
+};
+
+const SKIP =
+  'rt, rp, code, pre, kbd, samp, script, style, textarea, [cfi-inert], ' +
+  '[data-tcy], .tcy, .tate-chu-yoko, [style*="text-combine"]';
+
+/** Mark every run of tate-chu-yoko in `doc`. Returns how many were marked. */
+export const applyTateChuYoko = (doc: Document): number => {
+  const root = doc.body;
+  if (!root) return 0;
+  const texts: Text[] = [];
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+    // Cheapest test first: most text has no digit or exclamation pair at all.
+    if (!findTateChuYoko(n.data).length) continue;
+    const parent = n.parentElement;
+    if (!parent || parent.closest(SKIP)) continue;
+    const combine = doc.defaultView
+      ?.getComputedStyle(parent)
+      .getPropertyValue('text-combine-upright');
+    if (combine && combine !== 'none') continue;
+    texts.push(n);
+  }
+
+  let count = 0;
+  for (const node of texts) {
+    const runs = findTateChuYoko(node.data);
+    // Back to front, so earlier offsets stay valid while the node is cut.
+    for (let i = runs.length - 1; i >= 0; i--) {
+      const { start, end, kind } = runs[i]!;
+      const middle = start > 0 ? node.splitText(start) : node;
+      if (end - start < middle.length) middle.splitText(end - start);
+      const span = doc.createElement('span');
+      span.setAttribute('data-tcy', kind);
+      span.setAttribute('cfi-skip', '');
+      middle.replaceWith(span);
+      span.appendChild(middle);
+      count++;
+    }
+  }
+  return count;
+};
+
+export interface ZhuyinSyllable {
+  letters: string;
+  /** ˊ ˇ ˋ ˙ ˉ, or '' for the first tone, which has no mark. */
+  tone: string;
+  /** The light tone ˙ is written before the letters. */
+  lead: boolean;
+}
+
+const SYLLABLE = /^(˙)?([ㄅ-ㄯㆠ-ㆿ]+)([ˊˇˋ˙ˉ])?$/;
+
+/** The syllables of a Bopomofo reading, or null when the text is anything else. */
+export const splitZhuyin = (text: string): ZhuyinSyllable[] | null => {
+  const tokens = text.trim().split(/\s+/);
+  const syllables: ZhuyinSyllable[] = [];
+  for (const token of tokens) {
+    const m = SYLLABLE.exec(token);
+    if (!m || (m[1] && m[3])) return null;
+    syllables.push({ letters: m[2]!, tone: m[1] ?? m[3] ?? '', lead: !!m[1] });
+  }
+  return syllables;
+};
+
+/**
+ * Give every Bopomofo `<rt>` a structure the stylesheet can lay out: each
+ * syllable becomes `.zy` holding its letters (`.zy-l`) and its tone mark (`.zy-t`),
+ * so the tone can sit beside the last letter, as vertical zhuyin is written.
+ * Returns how many annotations were changed.
+ */
+export const prepareZhuyinRuby = (doc: Document): number => {
+  let count = 0;
+  for (const rt of Array.from(doc.querySelectorAll('rt:not(.zy-rt)'))) {
+    if (rt.closest('[cfi-inert]')) continue;
+    const text = rt.textContent ?? '';
+    const syllables = splitZhuyin(text);
+    if (!syllables) continue;
+
+    const parts = text.trim().split(/\s+/);
+    const nodes: Node[] = [];
+    syllables.forEach((syllable, i) => {
+      if (i > 0) nodes.push(doc.createTextNode(' '));
+      const zy = doc.createElement('span');
+      zy.className = 'zy';
+      const letters = doc.createElement('span');
+      letters.className = 'zy-l';
+      letters.textContent = syllable.letters;
+      if (syllable.tone) {
+        const tone = doc.createElement('span');
+        tone.className = syllable.lead ? 'zy-t zy-lead' : 'zy-t';
+        tone.textContent = syllable.tone;
+        zy.append(...(syllable.lead ? [tone, letters] : [letters, tone]));
+      } else {
+        zy.append(letters);
+      }
+      zy.setAttribute('data-syllable', parts[i]!);
+      nodes.push(zy);
+    });
+    rt.replaceChildren(...nodes);
+    rt.classList.add('zy-rt');
+    count++;
+  }
+  return count;
+};
+
+/**
+ * The stylesheet that goes with the markup above; only needed in vertical text.
+ * Ruby sits to the right of the column (`over` in a vertical line), for furigana
+ * and Bopomofo alike. A Bopomofo syllable is its letters stacked in a column with
+ * the tone mark beside the last letter, in a strip that every syllable reserves, so
+ * the annotation column keeps one width; the light tone ˙ stands above the letters.
+ */
+export const VERTICAL_TEXT_CSS = `
+  [data-tcy='combine'] {
+    text-combine-upright: all;
+  }
+  [data-tcy='upright'] {
+    text-orientation: upright;
+  }
+  ruby {
+    ruby-position: over;
+  }
+  rt.zy-rt {
+    text-orientation: upright;
+    line-height: 1;
+  }
+  rt.zy-rt .zy {
+    display: inline-block;
+    position: relative;
+    white-space: nowrap;
+    padding-right: 0.6em;
+  }
+  rt.zy-rt .zy-t:not(.zy-lead) {
+    position: absolute;
+    right: -0.1em;
+    bottom: 0;
+    font-size: 1.2em;
+    line-height: 1;
+    transform: translateY(0.32em);
+  }
+`;

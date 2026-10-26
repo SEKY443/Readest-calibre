@@ -324,6 +324,16 @@ describe('getLayoutStyles branches (via getStyles)', () => {
     expect(css).toContain('text-underline-position: left');
   });
 
+  it('sets tate-chu-yoko and Bopomofo ruby only in vertical text', () => {
+    const vertical = getStyles(makeViewSettings({ vertical: true }), theme);
+    expect(vertical).toContain("[data-tcy='combine']");
+    expect(vertical).toContain('text-combine-upright: all');
+    expect(vertical).toContain('rt.zy-rt');
+    const horizontal = getStyles(makeViewSettings({ vertical: false }), theme);
+    expect(horizontal).not.toContain('data-tcy');
+    expect(horizontal).not.toContain('zy-rt');
+  });
+
   it('leaves emphasis and underline positions alone in horizontal text', () => {
     const css = getStyles(makeViewSettings({ vertical: false }), theme);
     expect(css).not.toContain('text-emphasis-position');
