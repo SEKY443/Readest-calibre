@@ -72,3 +72,12 @@ if (typeof globalThis.fetch === 'function') {
       ? Promise.resolve(Response.json({ error: 'NOT_CONFIGURED' }, { status: 503 }))
       : realFetch(input, init);
 }
+
+// zip.js builds an archive with `new Response(stream).blob()`. Node's Response
+// returns a Node Blob, which jsdom's File reads as the text "[object Blob]", so
+// a zipped book lost its bytes. Hand back a jsdom Blob instead.
+const nodeBlob = Response.prototype.blob;
+Response.prototype.blob = async function blob(this: Response) {
+  const original = await nodeBlob.call(this);
+  return new Blob([await original.arrayBuffer()], { type: original.type });
+};
