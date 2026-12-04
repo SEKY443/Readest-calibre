@@ -1,7 +1,7 @@
 # Calireader
 
 A personal, offline, Android-only fork of [Readest](https://github.com/readest/readest) (AGPL-3.0, see `LICENSE`).
-It is built for one use: reading a Calibre library kept on Google Drive or a WebDAV server, with good Chinese vertical text.
+It is built for one use: reading a Calibre library kept on Google Drive or a WebDAV server, with good Chinese/Japanese vertical text.
 The app id is still `com.bilingify.readest`; the display name is Calireader. Next.js 16 + Tauri v2, version 0.12.16.
 
 ## What changed
